@@ -13,13 +13,23 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: 'نظام إدارة المواقع والمرتبات والمخزون',
-  description: 'إدارة الحضور، المرتبات، عهد المواقع، الخزينة، ومخزون الكوتش والبلي',
+  title: 'المصرية الهندسية | نظام إدارة المواقع والمرتبات والمخزون',
+  description:
+    'المصرية الهندسية — نظام متكامل لإدارة الحضور، المرتبات، عهد المواقع، الخزينة، ومخزون الكوتش والبلي',
   manifest: '/manifest.json',
+  icons: {
+    icon: [
+      { url: '/icons/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'إدارة المواقع',
+    title: 'المصرية الهندسية',
   },
 };
 
