@@ -20,14 +20,26 @@ export interface WorkerRecord {
   id: string;
   name: string;
   daily_rate: number;
-  bonus: number;
+  bonus?: number;
   eid_bonus?: number;
   transport_allowance?: number;
   insurance_installment?: number;
   debt_installment?: number;
+  penalty?: number;
+  is_settled?: boolean;
+  paid_amount?: number;
+}
+
+export interface WorkerMonthlyRecord {
+  daily_rate: number;
+  bonus: number;
+  eid_bonus: number;
+  transport_allowance: number;
+  insurance_installment: number;
+  debt_installment: number;
   penalty: number;
   is_settled: boolean;
-  paid_amount?: number;
+  paid_amount: number;
 }
 
 export interface WorkerLoan {
@@ -97,6 +109,7 @@ export interface InventoryItem {
 
 export interface ErpState {
   workers: WorkerRecord[];
+  workerMonthlyByPeriod: Record<string, Record<string, WorkerMonthlyRecord>>;
   loans: WorkerLoan[];
   attendanceByPeriod: Record<
     string,
@@ -118,23 +131,24 @@ const DEFAULT_SITE_SETTINGS: Record<SiteCode, SiteMonthlySettings> = {
 };
 
 const CLEAN_WORKERS: WorkerRecord[] = [
-  { id: 'w-1', name: 'مينا', daily_rate: 600, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-2', name: 'فادي', daily_rate: 400, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-3', name: 'منتصر', daily_rate: 600, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-4', name: 'جرجس', daily_rate: 400, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-5', name: 'باسم', daily_rate: 400, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-6', name: 'يوسف', daily_rate: 375, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-7', name: 'جورج', daily_rate: 375, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-8', name: 'علي', daily_rate: 375, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-9', name: 'اشرف', daily_rate: 375, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-10', name: 'سامح', daily_rate: 500, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-11', name: 'ابانوب', daily_rate: 375, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-12', name: 'بيشوي', daily_rate: 375, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
-  { id: 'w-13', name: 'احمد', daily_rate: 375, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-1', name: 'مينا', daily_rate: 600 },
+  { id: 'w-2', name: 'فادي', daily_rate: 400 },
+  { id: 'w-3', name: 'منتصر', daily_rate: 600 },
+  { id: 'w-4', name: 'جرجس', daily_rate: 400 },
+  { id: 'w-5', name: 'باسم', daily_rate: 400 },
+  { id: 'w-6', name: 'يوسف', daily_rate: 375 },
+  { id: 'w-7', name: 'جورج', daily_rate: 375 },
+  { id: 'w-8', name: 'علي', daily_rate: 375 },
+  { id: 'w-9', name: 'اشرف', daily_rate: 375 },
+  { id: 'w-10', name: 'سامح', daily_rate: 500 },
+  { id: 'w-11', name: 'ابانوب', daily_rate: 375 },
+  { id: 'w-12', name: 'بيشوي', daily_rate: 375 },
+  { id: 'w-13', name: 'احمد', daily_rate: 375 },
 ];
 
 export const CLEAN_ERP_STATE: ErpState = {
   workers: CLEAN_WORKERS,
+  workerMonthlyByPeriod: {},
   loans: [],
   attendanceByPeriod: {},
   siteSettingsByPeriod: {},
@@ -148,13 +162,45 @@ export const CLEAN_ERP_STATE: ErpState = {
 const STORAGE_KEY = 'sites_erp_state_v1';
 const FIRESTORE_DOC_PATH = ['erp_workspaces', 'main_workspace'] as const;
 
+export function resolveWorkerMonthlyRecord(
+  state: ErpState,
+  periodKey: string,
+  worker: WorkerRecord
+): WorkerMonthlyRecord {
+  const saved = state.workerMonthlyByPeriod?.[periodKey]?.[worker.id];
+  if (saved) {
+    return {
+      daily_rate: Number(saved.daily_rate ?? worker.daily_rate) || 0,
+      bonus: Number(saved.bonus) || 0,
+      eid_bonus: Number(saved.eid_bonus) || 0,
+      transport_allowance: Number(saved.transport_allowance) || 0,
+      insurance_installment: Number(saved.insurance_installment) || 0,
+      debt_installment: Number(saved.debt_installment) || 0,
+      penalty: Number(saved.penalty) || 0,
+      is_settled: Boolean(saved.is_settled),
+      paid_amount: Number(saved.paid_amount) || 0,
+    };
+  }
+
+  return {
+    daily_rate: Number(worker.daily_rate) || 0,
+    bonus: 0,
+    eid_bonus: 0,
+    transport_allowance: 0,
+    insurance_installment: 0,
+    debt_installment: 0,
+    penalty: 0,
+    is_settled: false,
+    paid_amount: 0,
+  };
+}
+
 interface ErpContextValue {
   state: ErpState;
   isHydrated: boolean;
   cloudConnected: boolean;
   syncStatus: 'idle' | 'syncing' | 'synced' | 'offline';
   updateState: (updater: (prev: ErpState) => ErpState) => void;
-  resetWorkspace: (keepWorkers?: boolean) => Promise<void>;
   getPeriodSettings: (periodKey: string) => Record<SiteCode, SiteMonthlySettings>;
 }
 
@@ -177,10 +223,14 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         const rawLocal = window.localStorage.getItem(STORAGE_KEY);
         if (rawLocal && active) {
           const parsed = JSON.parse(rawLocal) as Partial<ErpState>;
-          setState((prev) => ({ ...prev, ...parsed }));
+          setState((prev) => ({
+            ...prev,
+            ...parsed,
+            workerMonthlyByPeriod: parsed.workerMonthlyByPeriod || {},
+          }));
         }
       } catch {
-        // تجاهل أخطاء التخزين المحلي
+        // تجاهل
       }
 
       const db = getDb();
@@ -193,7 +243,14 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
           if (snap.exists() && active) {
             const remoteData = snap.data() as Partial<ErpState>;
             setState((prev) => {
-              const merged = { ...prev, ...remoteData };
+              const merged: ErpState = {
+                ...prev,
+                ...remoteData,
+                workerMonthlyByPeriod:
+                  remoteData.workerMonthlyByPeriod ||
+                  prev.workerMonthlyByPeriod ||
+                  {},
+              };
               try {
                 window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
               } catch {
@@ -234,7 +291,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
 
     try {
       setSyncStatus('syncing');
-      // استبدال المستند بالكامل (بدون merge) لضمان حذف البيانات القديمة نهائياً
       await setDoc(
         doc(db, FIRESTORE_DOC_PATH[0], FIRESTORE_DOC_PATH[1]),
         nextState
@@ -256,25 +312,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     [persistToCloud]
   );
 
-  // تصفير جميع بيانات التجربة من localStorage و Firestore
-  const resetWorkspace = useCallback(
-    async (keepWorkers = true) => {
-      const cleanState: ErpState = {
-        ...CLEAN_ERP_STATE,
-        workers: keepWorkers ? CLEAN_WORKERS : [],
-      };
-      setState(cleanState);
-      try {
-        window.localStorage.removeItem(STORAGE_KEY);
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanState));
-      } catch {
-        // تجاهل
-      }
-      await persistToCloud(cleanState);
-    },
-    [persistToCloud]
-  );
-
   const getPeriodSettings = useCallback(
     (periodKey: string): Record<SiteCode, SiteMonthlySettings> => {
       return state.siteSettingsByPeriod[periodKey] || DEFAULT_SITE_SETTINGS;
@@ -289,18 +326,9 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       cloudConnected,
       syncStatus,
       updateState,
-      resetWorkspace,
       getPeriodSettings,
     }),
-    [
-      state,
-      isHydrated,
-      cloudConnected,
-      syncStatus,
-      updateState,
-      resetWorkspace,
-      getPeriodSettings,
-    ]
+    [state, isHydrated, cloudConnected, syncStatus, updateState, getPeriodSettings]
   );
 
   return <ErpContext.Provider value={value}>{children}</ErpContext.Provider>;

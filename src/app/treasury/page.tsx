@@ -12,11 +12,13 @@ import {
   Briefcase,
   Plus,
   Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   useErpStore,
   PaymentMethod,
   SiteCode,
+  resolveWorkerMonthlyRecord,
 } from '@/lib/store';
 import { MONTHS, MonthName, toPeriodKey } from '@/lib/period';
 
@@ -49,14 +51,14 @@ export default function TreasuryPage() {
   const [incomingDate, setIncomingDate] = useState('2026-08-01');
   const [incomingNotes, setIncomingNotes] = useState('');
 
-  // 2) ترحيل عهدة لموقع معين (تُرحّل تلقائياً لعهدة الموقع وتُخصم من الخزنة)
+  // 2) ترحيل عهدة لموقع معين
   const [custodySite, setCustodySite] = useState<SiteCode>('rig102');
   const [custodyAmount, setCustodyAmount] = useState('');
   const [custodyRecipient, setCustodyRecipient] = useState('');
   const [custodyDate, setCustodyDate] = useState('2026-08-01');
   const [custodyNotes, setCustodyNotes] = useState('');
 
-  // 3) مصاريف عامة للمكتب (تُخصم تلقائياً من الخزنة)
+  // 3) مصاريف عامة للمكتب
   const [officeExpAmount, setOfficeExpAmount] = useState('');
   const [officeExpDesc, setOfficeExpDesc] = useState('');
   const [officeExpDate, setOfficeExpDate] = useState('2026-08-01');
@@ -81,7 +83,7 @@ export default function TreasuryPage() {
     [periodIncoming]
   );
 
-  // عهد المواقع في الفترة (مرتبطة تلقائياً بتبويب المواقع)
+  // عهد المواقع في الفترة
   const periodCustody = useMemo(
     () => state.custodyList.filter((c) => c.period_key === periodKey),
     [state.custodyList, periodKey]
@@ -96,7 +98,7 @@ export default function TreasuryPage() {
     [periodCustody]
   );
 
-  // السلف المسجلة في الفترة (مكتب + موقع)
+  // السلف المسجلة في الفترة
   const periodLoans = useMemo(
     () => state.loans.filter((l) => l.period_key === periodKey),
     [state.loans, periodKey]
@@ -108,7 +110,7 @@ export default function TreasuryPage() {
     [periodLoans]
   );
 
-  // مصاريف المكتب العامة في الفترة (site_code === 'office')
+  // مصاريف المكتب العامة في الفترة
   const periodOfficeExpenses = useMemo(
     () =>
       state.expensesList.filter(
@@ -126,42 +128,96 @@ export default function TreasuryPage() {
     [periodOfficeExpenses]
   );
 
-  // صافي المرتبات المحسوبة تلقائياً للعمال في الفترة
-  const totalNetSalaries = useMemo(() => {
-    const periodAttendance = state.attendanceByPeriod[periodKey] || {};
+  // دالة حساب راتب ودين عامل في فترة محددة بالاعتماد على السجل الشهري
+  const computeWorkerPeriodStats = (
+    worker: (typeof state.workers)[number],
+    pKey: string
+  ) => {
+    const monthly = resolveWorkerMonthlyRecord(state, pKey, worker);
+    const workerDays = state.attendanceByPeriod[pKey]?.[worker.id] || {};
+    let days = 0;
+    for (let d = 1; d <= 31; d++) {
+      if (workerDays[d]) days += 1;
+    }
 
-    return state.workers.reduce((sum, w) => {
-      const workerDays = periodAttendance[w.id] || {};
-      let days = 0;
-      for (let d = 1; d <= 31; d++) {
-        if (workerDays[d]) days += 1;
-      }
+    const wLoans = state.loans
+      .filter((l) => l.period_key === pKey && l.worker_id === worker.id)
+      .reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
 
-      const wLoans = periodLoans
-        .filter((l) => l.worker_id === w.id)
-        .reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
+    const basePay = days * monthly.daily_rate;
+    const additions =
+      monthly.bonus + monthly.eid_bonus + monthly.transport_allowance;
+    const deductions =
+      wLoans +
+      monthly.insurance_installment +
+      monthly.debt_installment +
+      monthly.penalty;
 
-      const basePay = days * (Number(w.daily_rate) || 0);
-      const additions =
-        (Number(w.bonus) || 0) +
-        (Number(w.eid_bonus) || 0) +
-        (Number(w.transport_allowance) || 0);
-      const deductions =
-        wLoans +
-        (Number(w.insurance_installment) || 0) +
-        (Number(w.debt_installment) || 0) +
-        (Number(w.penalty) || 0);
+    const netSalary = basePay + additions - deductions;
 
-      return sum + (basePay + additions - deductions);
-    }, 0);
-  }, [state.workers, state.attendanceByPeriod, periodLoans, periodKey]);
+    const hasActivity =
+      days > 0 ||
+      additions > 0 ||
+      deductions > 0 ||
+      Boolean(state.workerMonthlyByPeriod?.[pKey]?.[worker.id]);
 
-  // إجمالي الصادر التلقائي والرصيد المتبقي في الخزنة
+    const paidAmount = monthly.is_settled
+      ? Math.max(netSalary, monthly.paid_amount)
+      : Math.max(0, monthly.paid_amount);
+
+    const remainingDebt =
+      !hasActivity || monthly.is_settled
+        ? 0
+        : Math.max(0, netSalary - paidAmount);
+
+    return { netSalary, remainingDebt };
+  };
+
+  // صافي المرتبات وديون الشهر الحالي + إجمالي الديون التراكمية من كافة الشهور
+  const salariesAndDebts = useMemo(() => {
+    let currentMonthNetSalaries = 0;
+    let currentMonthDebt = 0;
+
+    state.workers.forEach((w) => {
+      const stats = computeWorkerPeriodStats(w, periodKey);
+      currentMonthNetSalaries += stats.netSalary;
+      currentMonthDebt += stats.remainingDebt;
+    });
+
+    const allPeriodKeys = new Set<string>([periodKey]);
+    Object.keys(state.attendanceByPeriod || {}).forEach((k) =>
+      allPeriodKeys.add(k)
+    );
+    Object.keys(state.workerMonthlyByPeriod || {}).forEach((k) =>
+      allPeriodKeys.add(k)
+    );
+    state.loans.forEach((l) => {
+      if (l.period_key) allPeriodKeys.add(l.period_key);
+    });
+
+    let allMonthsCumulativeDebt = 0;
+    allPeriodKeys.forEach((pKey) => {
+      state.workers.forEach((w) => {
+        const stats = computeWorkerPeriodStats(w, pKey);
+        allMonthsCumulativeDebt += stats.remainingDebt;
+      });
+    });
+
+    return {
+      currentMonthNetSalaries,
+      currentMonthDebt,
+      allMonthsCumulativeDebt,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, periodKey]);
+
   const totalOutflow =
-    totalSitesCustody + totalNetSalaries + totalLoans + totalOfficeExpenses;
+    totalSitesCustody +
+    salariesAndDebts.currentMonthNetSalaries +
+    totalLoans +
+    totalOfficeExpenses;
   const remainingTreasury = totalFromEngineer - totalOutflow;
 
-  // إضافة دفعة واردة من المهندس
   const handleAddEngineerMoney = (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Number(engineerAmount);
@@ -201,7 +257,6 @@ export default function TreasuryPage() {
     }));
   };
 
-  // ترحيل عهدة لموقع معين (تُضاف تلقائياً لعهدة الموقع وتُحسب في صادر الخزنة)
   const handleTransferSiteCustody = (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Number(custodyAmount);
@@ -240,7 +295,6 @@ export default function TreasuryPage() {
     }));
   };
 
-  // إضافة مصروف عام للمكتب
   const handleAddOfficeExpense = (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Number(officeExpAmount);
@@ -286,7 +340,7 @@ export default function TreasuryPage() {
             الخزنة (الوارد من المهندس والترحيل التلقائي)
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            أي عهدة لموقع أو سلفة أو مرتب أو مصروف مكتب يُحسب ويُرحّل تلقائياً بدون إدخال مكرر
+            حساب تلقائي للعهد والمرتبات والسلف ومصاريف المكتب مع متابعة ديون المرتبات عبر كافة الشهور
           </p>
         </div>
 
@@ -319,8 +373,8 @@ export default function TreasuryPage() {
         </div>
       </div>
 
-      {/* الملخص الرئيسي للخزنة */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* الملخص الرئيسي للخزينة + ديون المرتبات التراكمية */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1">
             <span>إجمالي ما أعطاه المهندس</span>
@@ -369,6 +423,20 @@ export default function TreasuryPage() {
               : 'الصادر تجاوز الوارد بمقدار المبلغ الظاهر'}
           </p>
         </div>
+
+        <div className="bg-rose-50/70 p-4 sm:p-5 rounded-2xl border border-rose-200">
+          <div className="flex items-center justify-between text-xs font-bold text-rose-800 mb-1">
+            <span>ديون المرتبات (كافة الشهور)</span>
+            <AlertTriangle className="w-4 h-4 text-rose-600" />
+          </div>
+          <p className="text-2xl font-extrabold text-rose-700">
+            {formatMoney(salariesAndDebts.allMonthsCumulativeDebt)}
+          </p>
+          <p className="text-[11px] text-rose-700/80 mt-1">
+            غير المصفى في {selectedMonth}:{' '}
+            {formatMoney(salariesAndDebts.currentMonthDebt)}
+          </p>
+        </div>
       </div>
 
       {/* تفصيل مسارات الصادر الأربعة التلقائية */}
@@ -386,13 +454,13 @@ export default function TreasuryPage() {
 
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>المرتبات</span>
+            <span>مرتبات {selectedMonth}</span>
             <Users className="w-4 h-4 text-emerald-600" />
           </div>
           <p className="text-lg font-extrabold text-slate-900 mt-1">
-            {formatMoney(totalNetSalaries)}
+            {formatMoney(salariesAndDebts.currentMonthNetSalaries)}
           </p>
-          <p className="text-[11px] text-slate-500">محسوبة من تبويب العمالة</p>
+          <p className="text-[11px] text-slate-500">من السجل الشهري للعمالة</p>
         </div>
 
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200">
@@ -418,9 +486,8 @@ export default function TreasuryPage() {
         </div>
       </div>
 
-      {/* النماذج العملية: استلام من المهندس + ترحيل عهدة لموقع + مصروف مكتب */}
+      {/* النماذج العملية */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* العمود الأيمن: استلام فلوس من المهندس + مصروف عام للمكتب */}
         <div className="xl:col-span-6 space-y-6">
           {/* استلام فلوس من المهندس */}
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4">
@@ -613,7 +680,7 @@ export default function TreasuryPage() {
           </div>
         </div>
 
-        {/* العمود الأيسر: ترحيل عهدة لموقع معين تلقائياً */}
+        {/* ترحيل عهدة لموقع معين تلقائياً */}
         <div className="xl:col-span-6 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4 self-start">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900">
@@ -709,56 +776,46 @@ export default function TreasuryPage() {
             </div>
           </form>
 
-          {/* سجل العهد المرحلة للمواقع في الفترة */}
-          <div className="space-y-2 pt-3 border-t border-slate-100">
-            <h3 className="text-xs font-bold text-slate-700">
-              العهد المرحلة للمواقع في {selectedMonth} {selectedYear} (
-              {periodCustody.length})
-            </h3>
-
-            {periodCustody.length === 0 ? (
-              <p className="text-xs text-slate-400 py-2">
-                لا توجد عهد مرحلة في هذه الفترة.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {periodCustody.map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
-                  >
-                    <div>
-                      <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-bold">
-                        {c.site_code}
-                      </span>
-                      <span className="font-bold text-slate-800 mr-2">
-                        {c.recipient_name}
-                      </span>
-                      <span className="text-slate-400 mr-2">{c.tx_date}</span>
-                      {c.notes && (
-                        <span className="text-slate-500 mr-2">
-                          — {c.notes}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-extrabold text-rose-700">
-                        -{formatMoney(c.amount)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCustody(c.id)}
-                        className="p-1 text-slate-400 hover:text-rose-600"
-                        aria-label="حذف العهدة"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+          {periodCustody.length > 0 && (
+            <div className="space-y-2 pt-3 border-t border-slate-100">
+              <h3 className="text-xs font-bold text-slate-700">
+                العهد المرحلة للمواقع في {selectedMonth} {selectedYear} (
+                {periodCustody.length})
+              </h3>
+              {periodCustody.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <div>
+                    <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-bold">
+                      {c.site_code}
+                    </span>
+                    <span className="font-bold text-slate-800 mr-2">
+                      {c.recipient_name}
+                    </span>
+                    <span className="text-slate-400 mr-2">{c.tx_date}</span>
+                    {c.notes && (
+                      <span className="text-slate-500 mr-2">— {c.notes}</span>
+                    )}
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-extrabold text-rose-700">
+                      -{formatMoney(c.amount)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustody(c.id)}
+                      className="p-1 text-slate-400 hover:text-rose-600"
+                      aria-label="حذف العهدة"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

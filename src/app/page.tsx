@@ -9,7 +9,11 @@ import {
   CalendarCheck,
   ArrowUpLeft,
 } from 'lucide-react';
-import { useErpStore, SiteCode } from '@/lib/store';
+import {
+  useErpStore,
+  SiteCode,
+  resolveWorkerMonthlyRecord,
+} from '@/lib/store';
 import { MONTHS, MonthName, toPeriodKey } from '@/lib/period';
 
 type SiteFilter = 'all' | SiteCode;
@@ -36,6 +40,61 @@ export default function DashboardPage() {
     () => toPeriodKey(selectedMonth, selectedYear),
     [selectedMonth, selectedYear]
   );
+
+  // جميع الفترات النشطة لحساب الديون المتراكمة من كافة الشهور
+  const allActivePeriodKeys = useMemo(() => {
+    const keys = new Set<string>([periodKey]);
+    Object.keys(state.attendanceByPeriod || {}).forEach((k) => keys.add(k));
+    Object.keys(state.workerMonthlyByPeriod || {}).forEach((k) => keys.add(k));
+    state.loans.forEach((l) => {
+      if (l.period_key) keys.add(l.period_key);
+    });
+    return Array.from(keys);
+  }, [
+    periodKey,
+    state.attendanceByPeriod,
+    state.workerMonthlyByPeriod,
+    state.loans,
+  ]);
+
+  const computeWorkerPeriodStats = (
+    worker: (typeof state.workers)[number],
+    pKey: string,
+    daysCount: number
+  ) => {
+    const monthly = resolveWorkerMonthlyRecord(state, pKey, worker);
+    const wLoans = state.loans
+      .filter((l) => l.period_key === pKey && l.worker_id === worker.id)
+      .reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
+
+    const basePay = daysCount * monthly.daily_rate;
+    const additions =
+      monthly.bonus + monthly.eid_bonus + monthly.transport_allowance;
+    const deductions =
+      wLoans +
+      monthly.insurance_installment +
+      monthly.debt_installment +
+      monthly.penalty;
+
+    const netSalary = basePay + additions - deductions;
+
+    const hasActivity =
+      daysCount > 0 ||
+      additions > 0 ||
+      deductions > 0 ||
+      Boolean(state.workerMonthlyByPeriod?.[pKey]?.[worker.id]);
+
+    const paidAmount = monthly.is_settled
+      ? Math.max(netSalary, monthly.paid_amount)
+      : Math.max(0, monthly.paid_amount);
+
+    const remainingDebt =
+      !hasActivity || monthly.is_settled
+        ? 0
+        : Math.max(0, netSalary - paidAmount);
+
+    return { netSalary, remainingDebt };
+  };
 
   const computePeriodSnapshot = (key: string) => {
     const periodAttendance = state.attendanceByPeriod[key] || {};
@@ -65,33 +124,13 @@ export default function DashboardPage() {
     });
 
     let totalNetSalaries = 0;
-    let totalCompanyDebt = 0;
+    let currentMonthDebt = 0;
 
     state.workers.forEach((w) => {
       const days = workerDaysTotals[w.id] || 0;
-      const wLoans = periodLoans
-        .filter((l) => l.worker_id === w.id)
-        .reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
-
-      const basePay = days * (Number(w.daily_rate) || 0);
-      const additions =
-        (Number(w.bonus) || 0) +
-        (Number(w.eid_bonus) || 0) +
-        (Number(w.transport_allowance) || 0);
-      const deductions =
-        wLoans +
-        (Number(w.insurance_installment) || 0) +
-        (Number(w.debt_installment) || 0) +
-        (Number(w.penalty) || 0);
-
-      const netSalary = basePay + additions - deductions;
-      const paidAmount = w.is_settled
-        ? Math.max(netSalary, Number(w.paid_amount) || 0)
-        : Math.max(0, Number(w.paid_amount) || 0);
-      const debt = w.is_settled ? 0 : Math.max(0, netSalary - paidAmount);
-
-      totalNetSalaries += netSalary;
-      totalCompanyDebt += debt;
+      const stats = computeWorkerPeriodStats(w, key, days);
+      totalNetSalaries += stats.netSalary;
+      currentMonthDebt += stats.remainingDebt;
     });
 
     const totalIncoming = state.incomingList
@@ -120,12 +159,31 @@ export default function DashboardPage() {
       periodLoans,
       periodSettings,
       totalNetSalaries,
-      totalCompanyDebt,
+      currentMonthDebt,
       totalIncoming,
       totalOutflow,
       netTreasury,
     };
   };
+
+  // إجمالي ديون المرتبات من كافة الشهور المتراكمة
+  const allMonthsCumulativeDebt = useMemo(() => {
+    let total = 0;
+    allActivePeriodKeys.forEach((pKey) => {
+      const att = state.attendanceByPeriod[pKey] || {};
+      state.workers.forEach((w) => {
+        const wDays = att[w.id] || {};
+        let days = 0;
+        for (let d = 1; d <= 31; d++) {
+          if (wDays[d]) days += 1;
+        }
+        const stats = computeWorkerPeriodStats(w, pKey, days);
+        total += stats.remainingDebt;
+      });
+    });
+    return total;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, allActivePeriodKeys]);
 
   const periodMetrics = useMemo(() => {
     const snap = computePeriodSnapshot(periodKey);
@@ -220,7 +278,7 @@ export default function DashboardPage() {
             لوحة التحكم — المصرية الهندسية
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            أرقام موحدة وتلقائية بالكامل بين الخزنة والعمالة والمواقع
+            أرقام موحدة وتلقائية بالكامل بين الخزنة والعمالة والمواقع وديون كافة الشهور
           </p>
         </div>
 
@@ -300,18 +358,19 @@ export default function DashboardPage() {
           </Link>
         </div>
 
-        {/* المرتبات وديون الشركة */}
+        {/* المرتبات وديون كافة الشهور */}
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
-              <span>المرتبات وديون الشركة</span>
+              <span>مرتبات {selectedMonth} وديون الشهور</span>
               <Users className="w-4 h-4 text-emerald-600" />
             </div>
             <p className="text-2xl font-extrabold text-slate-900">
               {formatMoney(periodMetrics.totalNetSalaries)}
             </p>
             <p className="text-[11px] mt-1 font-bold text-rose-600">
-              ديون الشركة للمرتبات: {formatMoney(periodMetrics.totalCompanyDebt)}
+              ديون كافة الشهور: {formatMoney(allMonthsCumulativeDebt)} (الشهر:{' '}
+              {formatMoney(periodMetrics.currentMonthDebt)})
             </p>
           </div>
           <Link
