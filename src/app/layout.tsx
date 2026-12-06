@@ -46,15 +46,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" className="bg-slate-50">
       <body
-        className={`${cairo.className} bg-slate-50 text-slate-900 antialiased`}
+        className={`${cairo.className} min-h-screen w-full bg-slate-50 text-slate-900 antialiased overflow-x-hidden`}
       >
         <ErpProvider>
-          <div className="min-h-screen flex">
+          <div className="min-h-screen w-full bg-slate-50 flex">
             <Sidebar />
-            <main className="flex-1 pt-16 lg:pt-6 pb-24 lg:pb-6 p-4 lg:p-6 overflow-x-hidden">
-              <div className="max-w-7xl mx-auto">{children}</div>
+            <main className="flex-1 min-w-0 pt-16 lg:pt-6 pb-24 lg:pb-6 px-3 sm:px-4 lg:px-6 overflow-x-hidden">
+              <div className="max-w-7xl w-full mx-auto">{children}</div>
             </main>
           </div>
           <MobileBottomNav />
