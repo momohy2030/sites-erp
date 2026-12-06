@@ -21,8 +21,13 @@ export interface WorkerRecord {
   name: string;
   daily_rate: number;
   bonus: number;
+  eid_bonus?: number;
+  transport_allowance?: number;
+  insurance_installment?: number;
+  debt_installment?: number;
   penalty: number;
   is_settled: boolean;
+  paid_amount?: number;
 }
 
 export interface WorkerLoan {
@@ -113,19 +118,19 @@ const DEFAULT_SITE_SETTINGS: Record<SiteCode, SiteMonthlySettings> = {
 };
 
 const INITIAL_WORKERS: WorkerRecord[] = [
-  { id: 'w-1', name: 'مينا', daily_rate: 600, bonus: 0, penalty: 0, is_settled: true },
-  { id: 'w-2', name: 'فادي', daily_rate: 400, bonus: 500, penalty: 0, is_settled: true },
-  { id: 'w-3', name: 'منتصر', daily_rate: 600, bonus: 0, penalty: 0, is_settled: true },
-  { id: 'w-4', name: 'جرجس', daily_rate: 400, bonus: 500, penalty: 0, is_settled: true },
-  { id: 'w-5', name: 'باسم', daily_rate: 400, bonus: 0, penalty: 0, is_settled: true },
-  { id: 'w-6', name: 'يوسف', daily_rate: 375, bonus: 500, penalty: 0, is_settled: true },
-  { id: 'w-7', name: 'جورج', daily_rate: 375, bonus: 600, penalty: 0, is_settled: true },
-  { id: 'w-8', name: 'علي', daily_rate: 375, bonus: 600, penalty: 0, is_settled: true },
-  { id: 'w-9', name: 'اشرف', daily_rate: 375, bonus: 0, penalty: 0, is_settled: true },
-  { id: 'w-10', name: 'سامح', daily_rate: 500, bonus: 0, penalty: 0, is_settled: true },
-  { id: 'w-11', name: 'ابانوب', daily_rate: 375, bonus: 0, penalty: 0, is_settled: true },
-  { id: 'w-12', name: 'بيشوي', daily_rate: 375, bonus: 0, penalty: 0, is_settled: true },
-  { id: 'w-13', name: 'احمد', daily_rate: 375, bonus: 0, penalty: 0, is_settled: true },
+  { id: 'w-1', name: 'مينا', daily_rate: 600, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-2', name: 'فادي', daily_rate: 400, bonus: 500, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-3', name: 'منتصر', daily_rate: 600, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-4', name: 'جرجس', daily_rate: 400, bonus: 500, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-5', name: 'باسم', daily_rate: 400, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-6', name: 'يوسف', daily_rate: 375, bonus: 500, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-7', name: 'جورج', daily_rate: 375, bonus: 600, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-8', name: 'علي', daily_rate: 375, bonus: 600, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-9', name: 'اشرف', daily_rate: 375, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-10', name: 'سامح', daily_rate: 500, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-11', name: 'ابانوب', daily_rate: 375, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-12', name: 'بيشوي', daily_rate: 375, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
+  { id: 'w-13', name: 'احمد', daily_rate: 375, bonus: 0, eid_bonus: 0, transport_allowance: 0, insurance_installment: 0, debt_installment: 0, penalty: 0, is_settled: true, paid_amount: 0 },
 ];
 
 const buildAugAttendance = (): Record<string, Record<number, AttendanceValue>> => {

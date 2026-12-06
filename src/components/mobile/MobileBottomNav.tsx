@@ -4,25 +4,30 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LayoutDashboard, Users, Building2, Landmark } from 'lucide-react';
 
-const bottomItems = [
-  { href: '/', label: 'الرئيسية', icon: LayoutDashboard },
+const BOTTOM_ITEMS = [
+  { href: '/', label: 'لوحة التحكم', icon: LayoutDashboard },
   { href: '/workers', label: 'العمالة', icon: Users },
   { href: '/sites', label: 'المواقع', icon: Building2 },
-  { href: '/treasury', label: 'الخزينة', icon: Landmark },
+  { href: '/treasury', label: 'الخزنة', icon: Landmark },
 ];
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
 
+  const isActive = (href: string) => {
+    if (href === '/') return pathname === '/';
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
   return (
     <nav
-      aria-label="التنقل السريع للهاتف"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xs border-t border-slate-200 px-2 py-1.5"
+      aria-label="التنقل السفلي للهاتف"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-xs border-t border-slate-200 px-2 py-1.5"
     >
-      <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
-        {bottomItems.map((item) => {
+      <div className="grid grid-cols-4 gap-1 max-w-lg mx-auto">
+        {BOTTOM_ITEMS.map((item) => {
           const Icon = item.icon;
-          const active = pathname === item.href;
+          const active = isActive(item.href);
 
           return (
             <Link
@@ -34,7 +39,11 @@ export default function MobileBottomNav() {
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              <Icon className={`w-5 h-5 mb-0.5 ${active ? 'text-blue-600' : ''}`} />
+              <Icon
+                className={`w-5 h-5 mb-0.5 ${
+                  active ? 'text-blue-600' : 'text-slate-500'
+                }`}
+              />
               <span className="truncate max-w-full">{item.label}</span>
             </Link>
           );
