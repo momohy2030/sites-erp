@@ -29,18 +29,18 @@ function formatMoney(n: number): string {
 }
 
 export default function DashboardPage() {
-  const { state, syncStatus, getPeriodSettings } = useErpStore();
+  const { state, syncStatus, getPeriodSettings, resetWorkspace } = useErpStore();
 
   const [selectedMonth, setSelectedMonth] = useState<MonthName>('اغسطس');
   const [selectedYear, setSelectedYear] = useState<number>(2026);
   const [selectedSite, setSelectedSite] = useState<SiteFilter>('all');
+  const [isResetting, setIsResetting] = useState(false);
 
   const periodKey = useMemo(
     () => toPeriodKey(selectedMonth, selectedYear),
     [selectedMonth, selectedYear]
   );
 
-  // دالة موحدة لحساب مؤشرات أي شهر في السنة
   const computePeriodSnapshot = (key: string) => {
     const periodAttendance = state.attendanceByPeriod[key] || {};
     const periodLoans = state.loans.filter((l) => l.period_key === key);
@@ -215,6 +215,20 @@ export default function DashboardPage() {
     );
   }, [yearlyOverview]);
 
+  const handleReset = async () => {
+    const confirmed = window.confirm(
+      'هل أنت متأكد من تصفير جميع أرقام التجربة (الحضور، السلف، العهد، الخزنة) من الجهاز والسحابة؟'
+    );
+    if (!confirmed) return;
+
+    setIsResetting(true);
+    try {
+      await resetWorkspace(true);
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* شريط العنوان والفلترة */}
@@ -229,25 +243,36 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold self-start sm:self-auto bg-slate-50 border-slate-200 text-slate-700">
-            {syncStatus === 'syncing' && (
-              <>
-                <RefreshCw className="w-3.5 h-3.5 text-blue-600 animate-spin" />
-                <span>جاري المزامنة...</span>
-              </>
-            )}
-            {syncStatus === 'synced' && (
-              <>
-                <Cloud className="w-3.5 h-3.5 text-emerald-600" />
-                <span>متصل بالسحابة</span>
-              </>
-            )}
-            {(syncStatus === 'offline' || syncStatus === 'idle') && (
-              <>
-                <CloudOff className="w-3.5 h-3.5 text-slate-500" />
-                <span>تخزين محلي جاهز</span>
-              </>
-            )}
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold bg-slate-50 border-slate-200 text-slate-700">
+              {syncStatus === 'syncing' && (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 text-blue-600 animate-spin" />
+                  <span>جاري المزامنة...</span>
+                </>
+              )}
+              {syncStatus === 'synced' && (
+                <>
+                  <Cloud className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>متصل بالسحابة</span>
+                </>
+              )}
+              {(syncStatus === 'offline' || syncStatus === 'idle') && (
+                <>
+                  <CloudOff className="w-3.5 h-3.5 text-slate-500" />
+                  <span>تخزين محلي جاهز</span>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={isResetting}
+              onClick={handleReset}
+              className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-700 text-xs font-bold"
+            >
+              {isResetting ? 'جاري التصفير...' : 'تصفير أرقام التجربة'}
+            </button>
           </div>
         </div>
 
