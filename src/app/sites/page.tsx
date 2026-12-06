@@ -18,11 +18,12 @@ import {
 } from '@/lib/store';
 import { MONTHS, MonthName, toPeriodKey } from '@/lib/period';
 
-const SITES: { code: SiteCode; label: string; subtitle: string }[] = [
-  { code: 'rig102', label: 'rig102', subtitle: 'موقع حفر / تشغيل 102' },
-  { code: 'rig103', label: 'rig103', subtitle: 'موقع حفر / تشغيل 103' },
-  { code: 'rig104', label: 'rig104', subtitle: 'موقع حفر / تشغيل 104' },
-  { code: 'office', label: 'office', subtitle: 'المكتب الإداري' },
+type FieldSiteCode = 'rig102' | 'rig103' | 'rig104';
+
+const FIELD_SITES: { code: FieldSiteCode; label: string }[] = [
+  { code: 'rig102', label: 'rig102' },
+  { code: 'rig103', label: 'rig103' },
+  { code: 'rig104', label: 'rig104' },
 ];
 
 function formatMoney(n: number): string {
@@ -34,15 +35,15 @@ export default function SitesPage() {
 
   const [selectedMonth, setSelectedMonth] = useState<MonthName>('اغسطس');
   const [selectedYear, setSelectedYear] = useState<number>(2026);
-  const [activeSite, setActiveSite] = useState<SiteCode>('rig102');
+  const [activeSite, setActiveSite] = useState<FieldSiteCode>('rig102');
 
-  // إضافة عهدة جديدة للموقع
+  // إضافة عهدة للموقع (وتسمّع تلقائياً في صادر الخزنة)
   const [custodyAmount, setCustodyAmount] = useState('');
   const [recipientName, setRecipientName] = useState('');
   const [custodyDate, setCustodyDate] = useState('2026-08-01');
   const [custodyNotes, setCustodyNotes] = useState('');
 
-  // إضافة سلفة موقع لعامل مباشرة من تبويب المواقع
+  // إضافة سلفة موقع لعامل (تسمّع تلقائياً في راتب العامل وفي عهدة الموقع)
   const [loanWorkerId, setLoanWorkerId] = useState<string>(
     state.workers[0]?.id || 'w-1'
   );
@@ -50,7 +51,7 @@ export default function SitesPage() {
   const [loanDate, setLoanDate] = useState('2026-08-05');
   const [loanNotes, setLoanNotes] = useState('');
 
-  // إضافة مصروف موقع
+  // إضافة مصروف تشغيل خاص بالموقع
   const [expenseAmount, setExpenseAmount] = useState('');
   const [expenseDesc, setExpenseDesc] = useState('');
   const [expenseDate, setExpenseDate] = useState('2026-08-03');
@@ -70,19 +71,18 @@ export default function SitesPage() {
     [state.attendanceByPeriod, periodKey]
   );
 
-  // حساب أيام الحضور لكل موقع من سجل الحضور اليومي في الفترة
+  // أيام الحضور الفعلية لكل موقع من جدول حضور العمال
   const siteAttendanceDays = useMemo(() => {
-    const daysBySite: Record<SiteCode, number> = {
+    const daysBySite: Record<FieldSiteCode, number> = {
       rig102: 0,
       rig103: 0,
       rig104: 0,
-      office: 0,
     };
 
     Object.values(periodAttendance).forEach((workerDays) => {
       for (let d = 1; d <= 31; d++) {
         const site = workerDays?.[d];
-        if (site && daysBySite[site] !== undefined) {
+        if (site === 'rig102' || site === 'rig103' || site === 'rig104') {
           daysBySite[site] += 1;
         }
       }
@@ -91,10 +91,10 @@ export default function SitesPage() {
     return daysBySite;
   }, [periodAttendance]);
 
-  // حساب تفاصيل كل موقع (العهدة، الإعاشة، سلف الموقع، المصاريف، المتبقي)
+  // حسابات العهدة والإعاشات والسلف والمصاريف لكل موقع
   const sitesSummary = useMemo(() => {
     const map = {} as Record<
-      SiteCode,
+      FieldSiteCode,
       {
         daysCount: number;
         settings: SiteMonthlySettings;
@@ -106,10 +106,10 @@ export default function SitesPage() {
       }
     >;
 
-    (Object.keys(siteAttendanceDays) as SiteCode[]).forEach((code) => {
+    FIELD_SITES.forEach(({ code }) => {
       const daysCount = siteAttendanceDays[code] || 0;
       const settings = periodSettings[code] || {
-        subsistenceRate: 0,
+        subsistenceRate: 90,
         subsistenceTransport: 0,
         deficit: 0,
       };
@@ -167,7 +167,7 @@ export default function SitesPage() {
     let expenses = 0;
     let remaining = 0;
 
-    (Object.keys(sitesSummary) as SiteCode[]).forEach((code) => {
+    FIELD_SITES.forEach(({ code }) => {
       const s = sitesSummary[code];
       custody += s.custodyTotal;
       subsistence += s.subsistenceTotal;
@@ -193,7 +193,7 @@ export default function SitesPage() {
       };
 
       const currentSite = currentPeriod[siteCode] || {
-        subsistenceRate: 0,
+        subsistenceRate: 90,
         subsistenceTransport: 0,
         deficit: 0,
       };
@@ -230,12 +230,13 @@ export default function SitesPage() {
           amount,
           recipient_name: recipientName.trim() || 'مسؤول الموقع',
           tx_date: custodyDate || `${selectedYear}-08-01`,
-          notes: custodyNotes.trim() || 'عهدة تشغيل',
+          notes: custodyNotes.trim() || `عهدة ${activeSite}`,
         },
       ],
     }));
 
     setCustodyAmount('');
+    setRecipientName('');
     setCustodyNotes('');
   };
 
@@ -293,7 +294,7 @@ export default function SitesPage() {
           period_key: periodKey,
           site_code: activeSite,
           amount,
-          description: expenseDesc.trim() || 'مصروف تشغيل موقع',
+          description: expenseDesc.trim() || 'مصروف موقع',
           tx_date: expenseDate || `${selectedYear}-08-03`,
         },
       ],
@@ -336,7 +337,7 @@ export default function SitesPage() {
             المواقع: العهدة، الإعاشات، والسلف
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            حساب الإعاشات تلقائياً من أيام حضور كل موقع، ومتابعة العهدة وسلف الموقع ومصاريفه
+            مربوط تلقائياً مع الخزنة (العهد المرحلة) والعمالة (أيام حضور كل موقع وسلف الموقع)
           </p>
         </div>
 
@@ -369,31 +370,31 @@ export default function SitesPage() {
         </div>
       </div>
 
-      {/* ملخص إجمالي كل المواقع */}
+      {/* ملخص إجمالي مواقع التشغيل */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200">
           <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1">
-            <span>إجمالي العهد المستلمة</span>
+            <span>إجمالي عُهد المواقع</span>
             <Wallet className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-2xl font-bold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900">
             {formatMoney(totalsAllSites.custody)}
           </p>
           <p className="text-[11px] text-slate-500 mt-1">
-            في {selectedMonth} {selectedYear}
+            مرحّلة من الخزنة أو مسجلة مباشرة
           </p>
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200">
           <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1">
-            <span>إجمالي الإعاشات المحسوبة</span>
+            <span>إجمالي الإعاشات</span>
             <Utensils className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900">
             {formatMoney(totalsAllSites.subsistence)}
           </p>
           <p className="text-[11px] text-slate-500 mt-1">
-            مبنية على أيام الحضور الفعلية لكل موقع
+            تُحسب تلقائياً من أيام الحضور
           </p>
         </div>
 
@@ -402,7 +403,7 @@ export default function SitesPage() {
             <span>سلف ومصاريف المواقع</span>
             <HandCoins className="w-4 h-4 text-amber-600" />
           </div>
-          <p className="text-2xl font-bold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900">
             {formatMoney(totalsAllSites.siteLoans + totalsAllSites.expenses)}
           </p>
           <p className="text-[11px] text-slate-500 mt-1">
@@ -421,7 +422,7 @@ export default function SitesPage() {
             )}
           </div>
           <p
-            className={`text-2xl font-bold ${
+            className={`text-2xl font-extrabold ${
               totalsAllSites.remaining >= 0
                 ? 'text-emerald-700'
                 : 'text-rose-600'
@@ -431,15 +432,15 @@ export default function SitesPage() {
           </p>
           <p className="text-[11px] text-slate-500 mt-1">
             {totalsAllSites.remaining >= 0
-              ? 'رصيد فائض متاح في العهد'
-              : 'يوجد عجز يستلزم تغطية'}
+              ? 'رصيد متاح في عُهد المواقع'
+              : 'يوجد عجز في عُهد المواقع'}
           </p>
         </div>
       </div>
 
-      {/* اختيار الموقع */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {SITES.map((s) => {
+      {/* بطاقات اختيار الموقع */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {FIELD_SITES.map((s) => {
           const info = sitesSummary[s.code];
           const selected = activeSite === s.code;
 
@@ -467,8 +468,8 @@ export default function SitesPage() {
                   selected ? 'text-blue-100' : 'text-slate-500'
                 }`}
               >
-                حضور: <strong>{info.daysCount} يوم</strong> • إعاشة:{' '}
-                <strong>{formatMoney(info.subsistenceTotal)}</strong>
+                حضور: <strong>{info.daysCount} يوم</strong> • عهدة:{' '}
+                <strong>{formatMoney(info.custodyTotal)}</strong>
               </p>
               <p
                 className={`text-xs mt-1 font-bold ${
@@ -489,14 +490,14 @@ export default function SitesPage() {
       {/* تفاصيل الموقع المختار */}
       {activeSummary && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-          {/* إعدادات الإعاشة وحسابها للموقع */}
+          {/* إعدادات الإعاشة وملخص العهدة للموقع */}
           <div className="xl:col-span-5 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4">
             <div className="pb-3 border-b border-slate-100">
               <h2 className="text-lg font-bold text-slate-900">
-                إعاشة وحسابات الموقع ({activeSite})
+                حساب عهدة وإعاشة ({activeSite})
               </h2>
               <p className="text-xs text-slate-500">
-                أيام الحضور المسجلة في {activeSite}:{' '}
+                أيام حضور العمال في {activeSite}:{' '}
                 <strong className="text-slate-800">
                   {activeSummary.daysCount} يوم
                 </strong>
@@ -506,7 +507,7 @@ export default function SitesPage() {
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  قيمة الإعاشة اليومية للموقع
+                  قيمة الإعاشة اليومية
                 </label>
                 <input
                   type="number"
@@ -525,7 +526,7 @@ export default function SitesPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  بدل / مواصلات إعاشة إضافية
+                  مواصلات / بدل إعاشة
                 </label>
                 <input
                   type="number"
@@ -544,7 +545,7 @@ export default function SitesPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  عجز إعاشة مسجل
+                  عجز إعاشة إضافي
                 </label>
                 <input
                   type="number"
@@ -564,35 +565,35 @@ export default function SitesPage() {
 
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs sm:text-sm">
               <div className="flex justify-between">
-                <span className="text-slate-600">إجمالي العهد المستلمة:</span>
+                <span className="text-slate-600">إجمالي العهدة المستلمة:</span>
                 <span className="font-bold text-slate-900">
                   {formatMoney(activeSummary.custodyTotal)}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600">
-                  الإعاشة ({activeSummary.daysCount} يوم ×{' '}
+                  الإعاشات ({activeSummary.daysCount} يوم ×{' '}
                   {activeSummary.settings.subsistenceRate}):
                 </span>
-                <span className="font-bold text-slate-900">
-                  {formatMoney(activeSummary.subsistenceTotal)}
+                <span className="font-bold text-rose-700">
+                  -{formatMoney(activeSummary.subsistenceTotal)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-600">سلف الموقع المسجلة:</span>
+                <span className="text-slate-600">سلف الموقع:</span>
                 <span className="font-bold text-rose-700">
-                  {formatMoney(activeSummary.siteLoansTotal)}
+                  -{formatMoney(activeSummary.siteLoansTotal)}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600">مصاريف الموقع:</span>
                 <span className="font-bold text-rose-700">
-                  {formatMoney(activeSummary.expensesTotal)}
+                  -{formatMoney(activeSummary.expensesTotal)}
                 </span>
               </div>
               <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
                 <span className="font-bold text-slate-900">
-                  المتبقي / العجز في العهدة:
+                  المتبقي في عهدة {activeSite}:
                 </span>
                 <span
                   className={`text-base font-extrabold ${
@@ -607,13 +608,18 @@ export default function SitesPage() {
             </div>
           </div>
 
-          {/* نماذج إضافة العهدة، سلفة الموقع، ومصاريف الموقع */}
+          {/* العهد وسلف الموقع ومصاريف الموقع */}
           <div className="xl:col-span-7 space-y-6">
-            {/* إضافة عهدة للموقع */}
+            {/* العهد المستلمة للموقع */}
             <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4">
-              <h2 className="text-base sm:text-lg font-bold text-slate-900">
-                إضافة عهدة للموقع ({activeSite})
-              </h2>
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                  عُهد الموقع ({activeSite})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  أي عهدة تُرحّل من الخزنة أو تُضاف هنا تظهر في رصيد الموقع وتُخصم من الخزنة تلقائياً
+                </p>
+              </div>
 
               <form
                 onSubmit={handleAddCustody}
@@ -686,14 +692,14 @@ export default function SitesPage() {
               )}
             </div>
 
-            {/* تسجيل سلفة موقع لعامل */}
+            {/* سلف الموقع */}
             <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-slate-900">
                   سلف الموقع ({activeSite})
                 </h2>
                 <p className="text-xs text-slate-500">
-                  أي سلفة موقع تُسجَّل هنا أو في تبويب العمالة تظهر هنا وتُخصم من راتب العامل تلقائياً
+                  مربوطة تلقائياً بسجل سلف العامل في تبويب العمالة وبعهدة الموقع هنا
                 </p>
               </div>
 
@@ -787,7 +793,7 @@ export default function SitesPage() {
                 <input
                   type="number"
                   min={1}
-                  placeholder="مبلغ المصروف"
+                  placeholder="المبلغ"
                   value={expenseAmount}
                   onChange={(e) => setExpenseAmount(e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold"

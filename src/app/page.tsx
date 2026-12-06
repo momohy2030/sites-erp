@@ -40,11 +40,11 @@ export default function DashboardPage() {
     [selectedMonth, selectedYear]
   );
 
-  // حسابات الحضور والمواقع في الفترة المختارة
-  const periodMetrics = useMemo(() => {
-    const periodAttendance = state.attendanceByPeriod[periodKey] || {};
-    const periodLoans = state.loans.filter((l) => l.period_key === periodKey);
-    const periodSettings = getPeriodSettings(periodKey);
+  // دالة موحدة لحساب مؤشرات أي شهر في السنة
+  const computePeriodSnapshot = (key: string) => {
+    const periodAttendance = state.attendanceByPeriod[key] || {};
+    const periodLoans = state.loans.filter((l) => l.period_key === key);
+    const periodSettings = getPeriodSettings(key);
 
     const daysBySite: Record<SiteCode, number> = {
       rig102: 0,
@@ -68,7 +68,6 @@ export default function DashboardPage() {
       }
     });
 
-    // حساب المرتبات وديون الشركة للفترة
     let totalNetSalaries = 0;
     let totalCompanyDebt = 0;
 
@@ -99,10 +98,45 @@ export default function DashboardPage() {
       totalCompanyDebt += debt;
     });
 
-    // حساب العهد والإعاشات وسلف ومصاريف المواقع حسب الفلتر المختار
+    const totalIncoming = state.incomingList
+      .filter((item) => item.period_key === key)
+      .reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+
+    const allSitesCustody = state.custodyList
+      .filter((c) => c.period_key === key)
+      .reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
+
+    const totalLoans = periodLoans.reduce(
+      (acc, l) => acc + (Number(l.amount) || 0),
+      0
+    );
+
+    const officeExpenses = state.expensesList
+      .filter((e) => e.period_key === key && e.site_code === 'office')
+      .reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+
+    const totalOutflow =
+      allSitesCustody + totalNetSalaries + totalLoans + officeExpenses;
+    const netTreasury = totalIncoming - totalOutflow;
+
+    return {
+      daysBySite,
+      periodLoans,
+      periodSettings,
+      totalNetSalaries,
+      totalCompanyDebt,
+      totalIncoming,
+      totalOutflow,
+      netTreasury,
+    };
+  };
+
+  const periodMetrics = useMemo(() => {
+    const snap = computePeriodSnapshot(periodKey);
+
     const targetSites: SiteCode[] =
       selectedSite === 'all'
-        ? ['rig102', 'rig103', 'rig104', 'office']
+        ? ['rig102', 'rig103', 'rig104']
         : [selectedSite];
 
     let sitesCustody = 0;
@@ -111,8 +145,8 @@ export default function DashboardPage() {
     let sitesExpenses = 0;
 
     targetSites.forEach((code) => {
-      const days = daysBySite[code] || 0;
-      const st = periodSettings[code] || {
+      const days = snap.daysBySite[code] || 0;
+      const st = snap.periodSettings[code] || {
         subsistenceRate: 0,
         subsistenceTransport: 0,
         deficit: 0,
@@ -127,7 +161,7 @@ export default function DashboardPage() {
         .filter((c) => c.period_key === periodKey && c.site_code === code)
         .reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
 
-      sitesLoans += periodLoans
+      sitesLoans += snap.periodLoans
         .filter((l) => l.loan_type === 'SITE_LOAN' && l.site_code === code)
         .reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
 
@@ -139,98 +173,46 @@ export default function DashboardPage() {
     const sitesRemaining =
       sitesCustody - (sitesSubsistence + sitesLoans + sitesExpenses);
 
-    // حساب الخزينة للفترة
-    const totalIncoming = state.incomingList
-      .filter((item) => item.period_key === periodKey)
-      .reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
-
-    const allPeriodCustody = state.custodyList
-      .filter((c) => c.period_key === periodKey)
-      .reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
-
-    const officeLoans = periodLoans
-      .filter((l) => l.loan_type === 'OFFICE_LOAN')
-      .reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
-
-    const savedOutflow = state.outflowsByPeriod[periodKey];
-    const effectiveSalaries =
-      savedOutflow && typeof savedOutflow.paidSalaries === 'number'
-        ? savedOutflow.paidSalaries
-        : totalNetSalaries;
-    const effectiveCustody =
-      savedOutflow && typeof savedOutflow.sitesCustody === 'number'
-        ? savedOutflow.sitesCustody
-        : allPeriodCustody;
-    const prevDebt = Number(savedOutflow?.prevMonthDebt) || 0;
-
-    const totalOutflow =
-      effectiveSalaries + effectiveCustody + officeLoans + prevDebt;
-    const netTreasury = totalIncoming - totalOutflow;
-
     const filteredAttendanceDays =
       selectedSite === 'all'
-        ? Object.values(daysBySite).reduce((a, b) => a + b, 0)
-        : daysBySite[selectedSite] || 0;
+        ? Object.values(snap.daysBySite).reduce((a, b) => a + b, 0)
+        : snap.daysBySite[selectedSite] || 0;
 
-    const totalAllSitesDays = Object.values(daysBySite).reduce(
+    const totalAllSitesDays = Object.values(snap.daysBySite).reduce(
       (a, b) => a + b,
       0
     );
 
     return {
-      daysBySite,
-      filteredAttendanceDays,
-      totalAllSitesDays,
-      totalNetSalaries,
-      totalCompanyDebt,
+      ...snap,
       sitesCustody,
       sitesSubsistence,
       sitesRemaining,
-      totalIncoming,
-      totalOutflow,
-      netTreasury,
+      filteredAttendanceDays,
+      totalAllSitesDays,
     };
-  }, [
-    state,
-    periodKey,
-    selectedSite,
-    getPeriodSettings,
-  ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, periodKey, selectedSite, getPeriodSettings]);
 
-  // ملخص شهور السنة المختارة للمقارنة السريعة
   const yearlyOverview = useMemo(() => {
     return MONTHS.map((m) => {
       const key = toPeriodKey(m, selectedYear);
-      const incoming = state.incomingList
-        .filter((item) => item.period_key === key)
-        .reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
-
-      const custody = state.custodyList
-        .filter((c) => c.period_key === key)
-        .reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
-
-      const officeLoans = state.loans
-        .filter((l) => l.period_key === key && l.loan_type === 'OFFICE_LOAN')
-        .reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
-
-      const saved = state.outflowsByPeriod[key];
-      const outflow = saved
-        ? (Number(saved.paidSalaries) || 0) +
-          (Number(saved.sitesCustody) || custody) +
-          officeLoans +
-          (Number(saved.prevMonthDebt) || 0)
-        : custody + officeLoans;
-
-      return { month: m, key, incoming, outflow };
+      const snap = computePeriodSnapshot(key);
+      return {
+        month: m,
+        key,
+        incoming: snap.totalIncoming,
+        outflow: snap.totalOutflow,
+      };
     });
-  }, [state, selectedYear]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, selectedYear, getPeriodSettings]);
 
   const maxYearlyValue = useMemo(() => {
-    const maxVal = Math.max(
+    return Math.max(
       1,
       ...yearlyOverview.flatMap((item) => [item.incoming, item.outflow])
     );
-    return maxVal;
   }, [yearlyOverview]);
 
   return (
@@ -243,11 +225,10 @@ export default function DashboardPage() {
               لوحة التحكم — المصرية الهندسية
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              متابعة موحدة للخزينة، العمالة، المواقع، وحالة المزامنة للفترة والموقع المختار
+              أرقام موحدة وتلقائية بالكامل بين الخزنة والعمالة والمواقع
             </p>
           </div>
 
-          {/* حالة المزامنة */}
           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold self-start sm:self-auto bg-slate-50 border-slate-200 text-slate-700">
             {syncStatus === 'syncing' && (
               <>
@@ -316,11 +297,11 @@ export default function DashboardPage() {
 
       {/* بطاقات المؤشرات الرئيسية */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* صافي الخزينة */}
+        {/* المتبقي في الخزنة */}
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
-              <span>صافي الخزينة ({selectedMonth})</span>
+              <span>المتبقي في الخزنة ({selectedMonth})</span>
               <Landmark className="w-4 h-4 text-blue-600" />
             </div>
             <p
@@ -333,7 +314,7 @@ export default function DashboardPage() {
               {formatMoney(periodMetrics.netTreasury)}
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
-              الوارد: {formatMoney(periodMetrics.totalIncoming)} • الصادر:{' '}
+              من المهندس: {formatMoney(periodMetrics.totalIncoming)} • الصادر:{' '}
               {formatMoney(periodMetrics.totalOutflow)}
             </p>
           </div>
@@ -428,7 +409,6 @@ export default function DashboardPage() {
 
       {/* توزيع أيام الحضور على المواقع + الوارد والصادر عبر شهور السنة */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* توزيع أيام الحضور حسب الموقع */}
         <div className="xl:col-span-5 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base sm:text-lg font-bold text-slate-900">
@@ -467,7 +447,6 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* الوارد والصادر عبر شهور السنة المختارة */}
         <div className="xl:col-span-7 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -481,11 +460,11 @@ export default function DashboardPage() {
             <div className="flex items-center gap-3 text-xs font-bold">
               <span className="inline-flex items-center gap-1.5 text-emerald-700">
                 <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600" />
-                الوارد
+                الوارد من المهندس
               </span>
               <span className="inline-flex items-center gap-1.5 text-blue-700">
                 <span className="w-2.5 h-2.5 rounded-xs bg-blue-600" />
-                الصادر
+                الصادر التلقائي
               </span>
             </div>
           </div>
