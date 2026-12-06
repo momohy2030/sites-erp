@@ -41,7 +41,6 @@ export default function DashboardPage() {
     [selectedMonth, selectedYear]
   );
 
-  // جميع الفترات النشطة لحساب الديون المتراكمة من كافة الشهور
   const allActivePeriodKeys = useMemo(() => {
     const keys = new Set<string>([periodKey]);
     Object.keys(state.attendanceByPeriod || {}).forEach((k) => keys.add(k));
@@ -166,7 +165,6 @@ export default function DashboardPage() {
     };
   };
 
-  // إجمالي ديون المرتبات من كافة الشهور المتراكمة
   const allMonthsCumulativeDebt = useMemo(() => {
     let total = 0;
     allActivePeriodKeys.forEach((pKey) => {
@@ -270,25 +268,24 @@ export default function DashboardPage() {
   }, [yearlyOverview]);
 
   return (
-    <div className="space-y-6">
-      {/* شريط العنوان والفلترة */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
+    <div className="space-y-5">
+      {/* شريط العنوان والفلاتر المدمجة */}
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+          <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900">
             لوحة التحكم — المصرية الهندسية
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            أرقام موحدة وتلقائية بالكامل بين الخزنة والعمالة والمواقع وديون كافة الشهور
+          <p className="text-xs text-slate-500 mt-0.5">
+            ملخص تنفيذي للخزينة، العمالة، المواقع، وديون كافة الشهور
           </p>
         </div>
 
-        {/* فلاتر الشهر والسنة والموقع */}
-        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-3 sm:flex items-center gap-2">
           <select
             aria-label="الشهر"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value as MonthName)}
-            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800"
+            className="px-2.5 sm:px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800"
           >
             {MONTHS.map((m) => (
               <option key={m} value={m}>
@@ -301,7 +298,7 @@ export default function DashboardPage() {
             aria-label="السنة"
             value={selectedYear}
             onChange={(e) => setSelectedYear(Number(e.target.value))}
-            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800"
+            className="px-2.5 sm:px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800"
           >
             {[2025, 2026, 2027].map((y) => (
               <option key={y} value={y}>
@@ -314,7 +311,7 @@ export default function DashboardPage() {
             aria-label="الموقع"
             value={selectedSite}
             onChange={(e) => setSelectedSite(e.target.value as SiteFilter)}
-            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800"
+            className="px-2.5 sm:px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800"
           >
             <option value="all">كل المواقع</option>
             {SITES.map((s) => (
@@ -326,17 +323,16 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* بطاقات المؤشرات الرئيسية */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* المتبقي في الخزنة */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
+      {/* صف بطاقات المؤشرات الأساسية */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1">
               <span>المتبقي في الخزنة ({selectedMonth})</span>
               <Landmark className="w-4 h-4 text-blue-600" />
             </div>
             <p
-              className={`text-2xl font-extrabold ${
+              className={`text-xl sm:text-2xl font-extrabold ${
                 periodMetrics.netTreasury >= 0
                   ? 'text-blue-700'
                   : 'text-rose-600'
@@ -345,7 +341,7 @@ export default function DashboardPage() {
               {formatMoney(periodMetrics.netTreasury)}
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
-              من المهندس: {formatMoney(periodMetrics.totalIncoming)} • الصادر:{' '}
+              وارد: {formatMoney(periodMetrics.totalIncoming)} • صادر:{' '}
               {formatMoney(periodMetrics.totalOutflow)}
             </p>
           </div>
@@ -353,47 +349,43 @@ export default function DashboardPage() {
             href="/treasury"
             className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-700"
           >
-            <span>تفاصيل الخزنة</span>
+            <span>الخزنة</span>
             <ArrowUpLeft className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        {/* المرتبات وديون كافة الشهور */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1">
               <span>مرتبات {selectedMonth} وديون الشهور</span>
               <Users className="w-4 h-4 text-emerald-600" />
             </div>
-            <p className="text-2xl font-extrabold text-slate-900">
+            <p className="text-xl sm:text-2xl font-extrabold text-slate-900">
               {formatMoney(periodMetrics.totalNetSalaries)}
             </p>
             <p className="text-[11px] mt-1 font-bold text-rose-600">
-              ديون كافة الشهور: {formatMoney(allMonthsCumulativeDebt)} (الشهر:{' '}
-              {formatMoney(periodMetrics.currentMonthDebt)})
+              ديون كافة الشهور: {formatMoney(allMonthsCumulativeDebt)}
             </p>
           </div>
           <Link
             href="/workers"
             className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-700"
           >
-            <span>إدارة العمالة والمرتبات</span>
+            <span>العمالة</span>
             <ArrowUpLeft className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        {/* العهد والإعاشات في المواقع */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1">
               <span>
-                المتبقي من العهد (
-                {selectedSite === 'all' ? 'كل المواقع' : selectedSite})
+                متبقي العهد ({selectedSite === 'all' ? 'المواقع' : selectedSite})
               </span>
               <Building2 className="w-4 h-4 text-amber-600" />
             </div>
             <p
-              className={`text-2xl font-extrabold ${
+              className={`text-xl sm:text-2xl font-extrabold ${
                 periodMetrics.sitesRemaining >= 0
                   ? 'text-emerald-700'
                   : 'text-rose-600'
@@ -410,48 +402,47 @@ export default function DashboardPage() {
             href="/sites"
             className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-700"
           >
-            <span>العهد والإعاشات والسلف</span>
+            <span>المواقع</span>
             <ArrowUpLeft className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        {/* أيام الحضور والتشغيل */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1">
               <span>أيام الحضور ({selectedMonth})</span>
               <CalendarCheck className="w-4 h-4 text-purple-600" />
             </div>
-            <p className="text-2xl font-extrabold text-slate-900">
+            <p className="text-xl sm:text-2xl font-extrabold text-slate-900">
               {periodMetrics.filteredAttendanceDays} يوم
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
-              إجمالي أيام كل المواقع: {periodMetrics.totalAllSitesDays} يوم
+              إجمالي أيام التشغيل: {periodMetrics.totalAllSitesDays} يوم
             </p>
           </div>
           <Link
             href="/workers"
             className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-700"
           >
-            <span>سجل الحضور اليومي</span>
+            <span>سجل الحضور</span>
             <ArrowUpLeft className="w-3.5 h-3.5" />
           </Link>
         </div>
       </div>
 
-      {/* توزيع أيام الحضور على المواقع + الوارد والصادر عبر شهور السنة */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      {/* قسم التحليل: توزيع الحضور + الوارد والصادر عبر شهور السنة */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6">
         <div className="xl:col-span-5 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+            <h2 className="text-sm sm:text-base font-bold text-slate-900">
               توزيع أيام الحضور ({selectedMonth} {selectedYear})
             </h2>
             <span className="text-xs font-bold text-slate-500">
-              الإجمالي: {periodMetrics.totalAllSitesDays} يوم
+              {periodMetrics.totalAllSitesDays} يوم
             </span>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="space-y-3">
             {SITES.map((s) => {
               const days = periodMetrics.daysBySite[s.code] || 0;
               const pct =
@@ -482,35 +473,35 @@ export default function DashboardPage() {
         <div className="xl:col-span-7 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">
                 الوارد والصادر عبر شهور عام {selectedYear}
               </h2>
               <p className="text-xs text-slate-500">
-                اضغط على أي شهر لعرض تفاصيله في لوحة التحكم
+                اضغط على أي شهر لعرض تفاصيله
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs font-bold">
               <span className="inline-flex items-center gap-1.5 text-emerald-700">
                 <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600" />
-                الوارد من المهندس
+                الوارد
               </span>
               <span className="inline-flex items-center gap-1.5 text-blue-700">
                 <span className="w-2.5 h-2.5 rounded-xs bg-blue-600" />
-                الصادر التلقائي
+                الصادر
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
             {yearlyOverview.map((item) => {
               const isCurrent = item.month === selectedMonth;
               const inHeight = Math.max(
                 6,
-                Math.round((item.incoming / maxYearlyValue) * 64)
+                Math.round((item.incoming / maxYearlyValue) * 60)
               );
               const outHeight = Math.max(
                 6,
-                Math.round((item.outflow / maxYearlyValue) * 64)
+                Math.round((item.outflow / maxYearlyValue) * 60)
               );
 
               return (
@@ -518,21 +509,21 @@ export default function DashboardPage() {
                   key={item.key}
                   type="button"
                   onClick={() => setSelectedMonth(item.month)}
-                  className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-between gap-2 ${
+                  className={`p-2 rounded-xl border text-center transition-all flex flex-col items-center justify-between gap-1.5 ${
                     isCurrent
                       ? 'bg-blue-50 border-blue-500 shadow-2xs'
                       : 'bg-slate-50/70 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
-                  <div className="h-18 flex items-end justify-center gap-1.5 w-full pt-2">
+                  <div className="h-16 flex items-end justify-center gap-1.5 w-full pt-1">
                     <div
                       title={`الوارد: ${formatMoney(item.incoming)}`}
-                      className="w-3 rounded-t-sm bg-emerald-600 transition-all"
+                      className="w-2.5 sm:w-3 rounded-t-sm bg-emerald-600 transition-all"
                       style={{ height: `${inHeight}px` }}
                     />
                     <div
                       title={`الصادر: ${formatMoney(item.outflow)}`}
-                      className="w-3 rounded-t-sm bg-blue-600 transition-all"
+                      className="w-2.5 sm:w-3 rounded-t-sm bg-blue-600 transition-all"
                       style={{ height: `${outHeight}px` }}
                     />
                   </div>
