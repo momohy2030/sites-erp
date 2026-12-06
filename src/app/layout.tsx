@@ -48,12 +48,12 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" className="bg-slate-50">
       <body
-        className={`${cairo.className} min-h-screen w-full bg-slate-50 text-slate-900 antialiased overflow-x-hidden`}
+        className={`${cairo.className} min-h-screen w-full bg-slate-50 text-slate-900 antialiased overflow-x-clip`}
       >
         <ErpProvider>
           <div className="min-h-screen w-full bg-slate-50 flex">
             <Sidebar />
-            <main className="flex-1 min-w-0 pt-16 lg:pt-6 pb-24 lg:pb-6 px-3 sm:px-4 lg:px-6 overflow-x-hidden">
+            <main className="flex-1 min-w-0 pt-16 lg:pt-6 pb-24 lg:pb-6 px-3 sm:px-4 lg:px-6 overflow-x-clip">
               <div className="max-w-7xl w-full mx-auto">{children}</div>
             </main>
           </div>
