@@ -8,6 +8,7 @@ import {
   Building2,
   CalendarCheck,
   ArrowUpLeft,
+  TrendingUp,
 } from 'lucide-react';
 import {
   useErpStore,
@@ -19,10 +20,10 @@ import { MONTHS, MonthName, toPeriodKey } from '@/lib/period';
 type SiteFilter = 'all' | SiteCode;
 
 const SITES: { code: SiteCode; label: string; barClass: string }[] = [
-  { code: 'rig102', label: 'rig102', barClass: 'bg-blue-600' },
-  { code: 'rig103', label: 'rig103', barClass: 'bg-emerald-600' },
+  { code: 'rig102', label: 'rig102', barClass: 'bg-emerald-600' },
+  { code: 'rig103', label: 'rig103', barClass: 'bg-teal-600' },
   { code: 'rig104', label: 'rig104', barClass: 'bg-amber-500' },
-  { code: 'office', label: 'office', barClass: 'bg-purple-600' },
+  { code: 'office', label: 'office', barClass: 'bg-blue-600' },
 ];
 
 function formatMoney(n: number): string {
@@ -267,30 +268,75 @@ export default function DashboardPage() {
     );
   }, [yearlyOverview]);
 
+  const recentActivity = useMemo(() => {
+    const items: {
+      id: string;
+      title: string;
+      subtitle: string;
+      date: string;
+      amount: string;
+      positive?: boolean;
+    }[] = [];
+
+    state.incomingList
+      .filter((i) => i.period_key === periodKey)
+      .forEach((i) => {
+        items.push({
+          id: i.id,
+          title: `وارد من المهندس (${i.payment_method})`,
+          subtitle: i.notes || 'دفعة خزينة',
+          date: i.tx_date,
+          amount: `+${formatMoney(i.amount)}`,
+          positive: true,
+        });
+      });
+
+    state.custodyList
+      .filter((c) => c.period_key === periodKey)
+      .forEach((c) => {
+        items.push({
+          id: c.id,
+          title: `عهدة موقع ${c.site_code}`,
+          subtitle: c.recipient_name,
+          date: c.tx_date,
+          amount: `-${formatMoney(c.amount)}`,
+        });
+      });
+
+    state.expensesList
+      .filter((e) => e.period_key === periodKey)
+      .forEach((e) => {
+        items.push({
+          id: e.id,
+          title: `مصروف ${e.site_code}`,
+          subtitle: e.description,
+          date: e.tx_date,
+          amount: `-${formatMoney(e.amount)}`,
+        });
+      });
+
+    return items.slice(0, 5);
+  }, [state.incomingList, state.custodyList, state.expensesList, periodKey]);
+
   return (
-    <div className="space-y-4 sm:space-y-6 w-full">
-      {/* رأس الصفحة والفلاتر */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900">
-              المصرية الهندسية
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              لوحة المتابعة المالية والتشغيلية
-            </p>
-          </div>
-          <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-700 text-xs font-bold shrink-0">
-            {selectedMonth} {selectedYear}
-          </span>
+    <div className="space-y-5">
+      {/* شريط الترحيب والفلاتر بأسلوب لوحة V12 */}
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col md:flex-row md:items-center md:justify-between gap-3.5">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+            لوحة التحكم — المصرية الهندسية
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            ملخص تنفيذي للخزينة والعمالة والمواقع وديون كافة الشهور
+          </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100">
+        <div className="grid grid-cols-3 sm:flex items-center gap-2">
           <select
             aria-label="الشهر"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value as MonthName)}
-            className="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500"
+            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500"
           >
             {MONTHS.map((m) => (
               <option key={m} value={m}>
@@ -303,7 +349,7 @@ export default function DashboardPage() {
             aria-label="السنة"
             value={selectedYear}
             onChange={(e) => setSelectedYear(Number(e.target.value))}
-            className="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500"
+            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500"
           >
             {[2025, 2026, 2027].map((y) => (
               <option key={y} value={y}>
@@ -316,7 +362,7 @@ export default function DashboardPage() {
             aria-label="الموقع"
             value={selectedSite}
             onChange={(e) => setSelectedSite(e.target.value as SiteFilter)}
-            className="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500"
+            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500"
           >
             <option value="all">كل المواقع</option>
             {SITES.map((s) => (
@@ -328,75 +374,146 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* بطاقات المؤشرات الرئيسية */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
-              <span>المتبقي في الخزنة</span>
-              <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                <Landmark className="w-4 h-4" />
-              </span>
-            </div>
-            <p
-              className={`text-2xl font-extrabold ${
-                periodMetrics.netTreasury >= 0
-                  ? 'text-blue-700'
-                  : 'text-rose-600'
-              }`}
-            >
-              {formatMoney(periodMetrics.netTreasury)}
-            </p>
-            <p className="text-[11px] text-slate-500 mt-1.5">
-              وارد: {formatMoney(periodMetrics.totalIncoming)} • صادر:{' '}
-              {formatMoney(periodMetrics.totalOutflow)}
-            </p>
+      {/* الصف العلوي: كارت الخزنة المميز + مخطط الوارد والصادر + كارت المستحقات والديون */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* كارت الخزنة الرئيسي بلمسة زمردية */}
+        <div className="lg:col-span-4 rounded-2xl bg-gradient-to-br from-emerald-700 via-emerald-600 to-teal-700 text-white p-5 flex flex-col justify-between shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-emerald-100">
+              المتبقي في الخزنة ({selectedMonth})
+            </span>
+            <span className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
+              <Landmark className="w-4 h-4 text-white" />
+            </span>
           </div>
-          <Link
-            href="/treasury"
-            className="mt-3 pt-2.5 border-t border-slate-100 inline-flex items-center justify-between text-xs font-bold text-blue-600"
-          >
-            <span>فتح الخزنة</span>
-            <ArrowUpLeft className="w-3.5 h-3.5" />
-          </Link>
+
+          <div className="my-4">
+            <div className="text-3xl font-extrabold tracking-tight">
+              {formatMoney(periodMetrics.netTreasury)}
+            </div>
+            <div className="text-xs text-emerald-100 mt-1">
+              وارد المهندس: {formatMoney(periodMetrics.totalIncoming)} • صادر:{' '}
+              {formatMoney(periodMetrics.totalOutflow)}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-3 border-t border-white/15 text-xs">
+            <span className="text-emerald-100 font-medium">
+              ديون الشهور: {formatMoney(allMonthsCumulativeDebt)}
+            </span>
+            <Link
+              href="/treasury"
+              className="inline-flex items-center gap-1 font-bold text-white hover:underline"
+            >
+              <span>الخزنة</span>
+              <ArrowUpLeft className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
-              <span>مرتبات الشهر وديون الشهور</span>
-              <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <Users className="w-4 h-4" />
+        {/* مخطط الوارد والصادر عبر شهور السنة بأعمدة متناسقة */}
+        <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                الوارد والصادر ({selectedYear})
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                اضغط على أي شهر للانتقال إليه
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1 text-emerald-700">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+                وارد
+              </span>
+              <span className="inline-flex items-center gap-1 text-slate-500">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                صادر
               </span>
             </div>
-            <p className="text-2xl font-extrabold text-slate-900">
+          </div>
+
+          <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5 items-end pt-2">
+            {yearlyOverview.map((item) => {
+              const isCurrent = item.month === selectedMonth;
+              const inH = Math.max(
+                8,
+                Math.round((item.incoming / maxYearlyValue) * 68)
+              );
+              const outH = Math.max(
+                8,
+                Math.round((item.outflow / maxYearlyValue) * 68)
+              );
+
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setSelectedMonth(item.month)}
+                  title={`${item.month}: وارد ${formatMoney(item.incoming)} / صادر ${formatMoney(item.outflow)}`}
+                  className={`flex flex-col items-center gap-1.5 py-1.5 rounded-xl transition-colors ${
+                    isCurrent ? 'bg-emerald-50 ring-1 ring-emerald-500' : 'hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="h-18 flex items-end justify-center gap-1 w-full">
+                    <span
+                      className="w-2 rounded-full bg-emerald-600 transition-all"
+                      style={{ height: `${inH}px` }}
+                    />
+                    <span
+                      className="w-2 rounded-full bg-slate-300 transition-all"
+                      style={{ height: `${outH}px` }}
+                    />
+                  </div>
+                  <span className="text-[10px] font-bold text-slate-700 truncate max-w-full">
+                    {item.month.slice(0, 4)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* كارت المرتبات والديون التراكمية */}
+        <div className="lg:col-span-3 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+              <span>مرتبات {selectedMonth}</span>
+              <TrendingUp className="w-4 h-4 text-emerald-600" />
+            </div>
+            <p className="text-2xl font-extrabold text-slate-900 mt-2">
               {formatMoney(periodMetrics.totalNetSalaries)}
             </p>
-            <p className="text-[11px] mt-1.5 font-bold text-rose-600">
-              ديون كافة الشهور: {formatMoney(allMonthsCumulativeDebt)}
-            </p>
+            <div className="mt-3 p-2.5 rounded-xl bg-rose-50 border border-rose-100">
+              <div className="text-[11px] font-bold text-rose-700">
+                إجمالي ديون كافة الشهور
+              </div>
+              <div className="text-sm font-extrabold text-rose-800 mt-0.5">
+                {formatMoney(allMonthsCumulativeDebt)}
+              </div>
+            </div>
           </div>
+
           <Link
             href="/workers"
-            className="mt-3 pt-2.5 border-t border-slate-100 inline-flex items-center justify-between text-xs font-bold text-blue-600"
+            className="mt-3 pt-2.5 border-t border-slate-100 inline-flex items-center justify-between text-xs font-bold text-emerald-700"
           >
             <span>إدارة العمالة</span>
             <ArrowUpLeft className="w-3.5 h-3.5" />
           </Link>
         </div>
+      </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between">
+      {/* صف المؤشرات السريعة للمواقع والحضور */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between">
           <div>
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
-              <span>
-                متبقي العهد ({selectedSite === 'all' ? 'المواقع' : selectedSite})
-              </span>
-              <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-                <Building2 className="w-4 h-4" />
-              </span>
-            </div>
+            <span className="text-xs font-bold text-slate-500">
+              متبقي العهد ({selectedSite === 'all' ? 'المواقع' : selectedSite})
+            </span>
             <p
-              className={`text-2xl font-extrabold ${
+              className={`text-xl font-extrabold mt-1 ${
                 periodMetrics.sitesRemaining >= 0
                   ? 'text-emerald-700'
                   : 'text-rose-600'
@@ -404,51 +521,66 @@ export default function DashboardPage() {
             >
               {formatMoney(periodMetrics.sitesRemaining)}
             </p>
-            <p className="text-[11px] text-slate-500 mt-1.5">
+            <span className="text-[11px] text-slate-500">
               عهد: {formatMoney(periodMetrics.sitesCustody)} • إعاشات:{' '}
               {formatMoney(periodMetrics.sitesSubsistence)}
-            </p>
+            </span>
           </div>
           <Link
             href="/sites"
-            className="mt-3 pt-2.5 border-t border-slate-100 inline-flex items-center justify-between text-xs font-bold text-blue-600"
+            className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0"
           >
-            <span>إدارة المواقع</span>
-            <ArrowUpLeft className="w-3.5 h-3.5" />
+            <Building2 className="w-5 h-5" />
           </Link>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between">
           <div>
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
-              <span>أيام الحضور</span>
-              <span className="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
-                <CalendarCheck className="w-4 h-4" />
-              </span>
-            </div>
-            <p className="text-2xl font-extrabold text-slate-900">
+            <span className="text-xs font-bold text-slate-500">
+              أيام الحضور ({selectedMonth})
+            </span>
+            <p className="text-xl font-extrabold text-slate-900 mt-1">
               {periodMetrics.filteredAttendanceDays} يوم
             </p>
-            <p className="text-[11px] text-slate-500 mt-1.5">
+            <span className="text-[11px] text-slate-500">
               إجمالي أيام التشغيل: {periodMetrics.totalAllSitesDays} يوم
-            </p>
+            </span>
           </div>
           <Link
             href="/workers"
-            className="mt-3 pt-2.5 border-t border-slate-100 inline-flex items-center justify-between text-xs font-bold text-blue-600"
+            className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0"
           >
-            <span>سجل الحضور</span>
-            <ArrowUpLeft className="w-3.5 h-3.5" />
+            <CalendarCheck className="w-5 h-5" />
+          </Link>
+        </div>
+
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between sm:col-span-2 xl:col-span-1">
+          <div>
+            <span className="text-xs font-bold text-slate-500">
+              قوة العمالة المسجلة
+            </span>
+            <p className="text-xl font-extrabold text-slate-900 mt-1">
+              {state.workers.length} عامل
+            </p>
+            <span className="text-[11px] text-slate-500">
+              سجلات شهرية مستقلة لكل فترة
+            </span>
+          </div>
+          <Link
+            href="/workers"
+            className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0"
+          >
+            <Users className="w-5 h-5" />
           </Link>
         </div>
       </div>
 
-      {/* توزيع أيام الحضور + الوارد والصادر عبر شهور السنة */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6">
-        <div className="xl:col-span-5 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3.5">
+      {/* القسم السفلي: توزيع المواقع + أحدث الحركات بأسلوب جدول نظيف */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="xl:col-span-5 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm sm:text-base font-bold text-slate-900">
-              توزيع أيام الحضور
+              توزيع الحضور حسب الموقع
             </h2>
             <span className="text-xs font-bold text-slate-500">
               {periodMetrics.totalAllSitesDays} يوم
@@ -462,7 +594,6 @@ export default function DashboardPage() {
                 periodMetrics.totalAllSitesDays > 0
                   ? Math.round((days / periodMetrics.totalAllSitesDays) * 100)
                   : 0;
-
               return (
                 <div key={s.code} className="space-y-1">
                   <div className="flex items-center justify-between text-xs font-bold">
@@ -471,7 +602,7 @@ export default function DashboardPage() {
                       {days} يوم ({pct}%)
                     </span>
                   </div>
-                  <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
                     <div
                       className={`h-full rounded-full ${s.barClass}`}
                       style={{ width: `${pct}%` }}
@@ -483,70 +614,49 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="xl:col-span-7 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                الوارد والصادر عبر شهور {selectedYear}
-              </h2>
-              <p className="text-xs text-slate-500">
-                اضغط على أي شهر للانتقال إليه
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-xs font-bold">
-              <span className="inline-flex items-center gap-1.5 text-emerald-700">
-                <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600" />
-                الوارد
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-blue-700">
-                <span className="w-2.5 h-2.5 rounded-xs bg-blue-600" />
-                الصادر
-              </span>
-            </div>
+        <div className="xl:col-span-7 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm sm:text-base font-bold text-slate-900">
+              أحدث حركات الفترة ({selectedMonth})
+            </h2>
+            <Link
+              href="/treasury"
+              className="text-xs font-bold text-emerald-700 hover:underline"
+            >
+              عرض الكل
+            </Link>
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-            {yearlyOverview.map((item) => {
-              const isCurrent = item.month === selectedMonth;
-              const inHeight = Math.max(
-                6,
-                Math.round((item.incoming / maxYearlyValue) * 56)
-              );
-              const outHeight = Math.max(
-                6,
-                Math.round((item.outflow / maxYearlyValue) * 56)
-              );
-
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setSelectedMonth(item.month)}
-                  className={`p-2 rounded-xl border text-center transition-all flex flex-col items-center justify-between gap-1.5 ${
-                    isCurrent
-                      ? 'bg-blue-50 border-blue-500 shadow-2xs'
-                      : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
-                  }`}
+          {recentActivity.length === 0 ? (
+            <p className="text-xs text-slate-400 py-6 text-center">
+              لا توجد حركات وارد أو عهد أو مصاريف مسجلة في هذه الفترة بعد.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {recentActivity.map((act) => (
+                <div
+                  key={act.id}
+                  className="py-2.5 flex items-center justify-between gap-3 text-xs"
                 >
-                  <div className="h-15 flex items-end justify-center gap-1.5 w-full pt-1">
-                    <div
-                      title={`الوارد: ${formatMoney(item.incoming)}`}
-                      className="w-2.5 sm:w-3 rounded-t-sm bg-emerald-600 transition-all"
-                      style={{ height: `${inHeight}px` }}
-                    />
-                    <div
-                      title={`الصادر: ${formatMoney(item.outflow)}`}
-                      className="w-2.5 sm:w-3 rounded-t-sm bg-blue-600 transition-all"
-                      style={{ height: `${outHeight}px` }}
-                    />
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 truncate">
+                      {act.title}
+                    </div>
+                    <div className="text-slate-500 truncate">
+                      {act.subtitle} • {act.date}
+                    </div>
                   </div>
-                  <span className="text-[11px] font-bold text-slate-800 truncate max-w-full">
-                    {item.month}
+                  <span
+                    className={`font-extrabold shrink-0 ${
+                      act.positive ? 'text-emerald-700' : 'text-rose-600'
+                    }`}
+                  >
+                    {act.amount}
                   </span>
-                </button>
-              );
-            })}
-          </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
