@@ -8,6 +8,7 @@ import {
   Users,
   Building2,
   Landmark,
+  Boxes,
   Menu,
   X,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ const NAV_ITEMS = [
   { href: '/workers', label: 'العمالة', icon: Users },
   { href: '/sites', label: 'المواقع', icon: Building2 },
   { href: '/treasury', label: 'الخزنة', icon: Landmark },
+  { href: '/inventory', label: 'المخزون', icon: Boxes },
 ];
 
 export default function Sidebar() {
@@ -29,7 +31,7 @@ export default function Sidebar() {
   };
 
   const navContent = (
-    <div className="flex flex-col h-full justify-between p-4">
+    <div className="flex flex-col h-full justify-between p-4 bg-white">
       <div>
         <div className="flex items-center gap-3 pb-5 mb-5 border-b border-slate-200">
           <img
@@ -59,7 +61,7 @@ export default function Sidebar() {
                 onClick={() => setMobileOpen(false)}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors ${
                   active
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
