@@ -78,7 +78,7 @@ export default function InventoryPage() {
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [search, setSearch] = useState('');
 
-  // المودالات
+  // المودالات ومعاينة الصور
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<InventoryItemDetailed | null>(
     null
@@ -86,6 +86,10 @@ export default function InventoryPage() {
   const [moveModalOpen, setMoveModalOpen] = useState(false);
   const [moveTargetItem, setMoveTargetItem] =
     useState<InventoryItemDetailed | null>(null);
+  const [previewImage, setPreviewImage] = useState<{
+    src: string;
+    title: string;
+  } | null>(null);
 
   const persistItems = (next: InventoryItemDetailed[]) => {
     setItems(next);
@@ -137,6 +141,7 @@ export default function InventoryPage() {
           unit: inferUnitFromName(itemName),
           min_stock: 0,
           unit_cost: null,
+          image_url: null,
           is_pinned: false,
           requirements: buildDefaultRequirements(group.category, itemName),
           balances: {
@@ -372,7 +377,7 @@ export default function InventoryPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800"
             >
               <Download className="w-4 h-4 text-emerald-600" />
-              <span>تحميل قوالب الملف (100 صنف)</span>
+              <span>تحميل قوالب الملف (101 صنف)</span>
             </button>
           )}
 
@@ -553,7 +558,7 @@ export default function InventoryPage() {
           <div className="relative sm:col-span-5">
             <Search className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
             <input
-              placeholder="ابحث بالاسم أو الكود (FUEL-01) أو المواصفة..."
+              placeholder="ابحث بالاسم أو الكود (BRG-01) أو رقم البلية والمقاس..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pr-9 pl-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm"
@@ -667,7 +672,7 @@ export default function InventoryPage() {
                       return (
                         <tr key={it.id} className="hover:bg-slate-50/80">
                           <td className="py-2.5 px-3">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => handleTogglePin(it.id)}
@@ -682,6 +687,27 @@ export default function InventoryPage() {
                                   }`}
                                 />
                               </button>
+
+                              {it.image_url && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPreviewImage({
+                                      src: it.image_url!,
+                                      title: it.name,
+                                    })
+                                  }
+                                  className="w-9 h-9 rounded-lg overflow-hidden border border-slate-200 bg-white shrink-0"
+                                  title="تكبير الصورة"
+                                >
+                                  <img
+                                    src={it.image_url}
+                                    alt={it.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </button>
+                              )}
+
                               <div>
                                 <div className="font-bold text-slate-900">
                                   {it.sku && (
@@ -795,6 +821,27 @@ export default function InventoryPage() {
                             }`}
                           />
                         </button>
+
+                        {it.image_url && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewImage({
+                                src: it.image_url!,
+                                title: it.name,
+                              })
+                            }
+                            className="w-11 h-11 rounded-xl overflow-hidden border border-slate-200 bg-white shrink-0"
+                            title="تكبير الصورة"
+                          >
+                            <img
+                              src={it.image_url}
+                              alt={it.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        )}
+
                         <div>
                           <div className="font-extrabold text-sm text-slate-900">
                             {it.sku && (
@@ -942,6 +989,37 @@ export default function InventoryPage() {
             setMoveTargetItem(null);
           }}
         />
+      )}
+
+      {/* نافذة تكبير صورة الصنف / البلية */}
+      {previewImage && (
+        <div
+          onClick={() => setPreviewImage(null)}
+          className="fixed inset-0 z-50 bg-slate-900/75 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white p-3 rounded-2xl max-w-md w-full space-y-2"
+          >
+            <img
+              src={previewImage.src}
+              alt={previewImage.title}
+              className="w-full max-h-[70vh] object-contain rounded-xl bg-slate-50"
+            />
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-extrabold text-slate-900">
+                {previewImage.title}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewImage(null)}
+                className="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold"
+              >
+                إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

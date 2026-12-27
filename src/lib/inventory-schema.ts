@@ -7,7 +7,12 @@ export type LocationCode =
 
 export type StockTxType = 'IN' | 'ISSUE' | 'TRANSFER' | 'ADJUST';
 
-export type MegaGroupId = 'all' | 'operations' | 'spare_parts' | 'workshop' | 'camp_admin';
+export type MegaGroupId =
+  | 'all'
+  | 'operations'
+  | 'spare_parts'
+  | 'workshop'
+  | 'camp_admin';
 
 export interface ItemRequirementField {
   key: string;
@@ -17,13 +22,14 @@ export interface ItemRequirementField {
 
 export interface InventoryItemDetailed {
   id: string;
-  sku?: string; // كود مختصر مثل FUEL-01
+  sku?: string;
   category: string;
   name: string;
   unit: string;
   min_stock: number;
   unit_cost?: number | null;
-  is_pinned?: boolean; // تثبيت في المفضلة
+  image_url?: string | null; // صورة الصنف / البلية (Base64 مضغوط أو رابط)
+  is_pinned?: boolean;
   requirements: ItemRequirementField[];
   balances: Record<LocationCode, number>;
   updated_at: string;
@@ -75,6 +81,7 @@ export const MEGA_GROUPS: {
     id: 'spare_parts',
     label: 'قطع غيار وميكانيكا',
     categories: [
+      'البلي',
       'طلمبه الطفله',
       'سيور',
       'خراطيم وافزان',
@@ -102,6 +109,7 @@ export const MEGA_GROUPS: {
 ];
 
 const CATEGORY_PREFIXES: Record<string, string> = {
+  البلي: 'BRG',
   وقود: 'FUEL',
   طفله: 'MUD',
   الزيوت: 'OIL',
@@ -137,6 +145,7 @@ export function getMegaGroupForCategory(
 }
 
 export const REQUIREMENTS_TREE: { category: string; items: string[] }[] = [
+  { category: 'البلي', items: ['بلية رولمان بلي'] },
   { category: 'وقود', items: ['الجاز بالتر', 'البنزين بالتر'] },
   { category: 'طفله', items: ['الطفله بالطن'] },
   {
@@ -293,6 +302,13 @@ export function buildDefaultRequirements(
   const c = category.trim();
   const n = name.trim();
 
+  if (c === 'البلي') {
+    return [
+      { key: 'bearing_no', label: 'رقم البلية', value: '' },
+      { key: 'dimensions', label: 'المقاس (داخلي × خارجي × عرض)', value: '' },
+      { key: 'brand', label: 'النوع / الماركة', value: '' },
+    ];
+  }
   if (c === 'وقود' || c === 'الزيوت') {
     return [
       { key: 'grade', label: 'النوع / اللزوجة', value: '' },

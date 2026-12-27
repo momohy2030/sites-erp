@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Camera, ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import {
   ALL_LOCATIONS,
   InventoryItemDetailed,
@@ -18,6 +18,34 @@ interface Props {
   onClose: () => void;
 }
 
+function compressImageToDataUrl(file: File, maxSide = 480): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result || ''));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.onerror = reject;
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function ItemFormModal({
   initial,
   categories,
@@ -26,11 +54,12 @@ export default function ItemFormModal({
 }: Props) {
   const [name, setName] = useState(initial?.name ?? '');
   const [category, setCategory] = useState(
-    initial?.category ?? categories[0] ?? 'وقود'
+    initial?.category ?? categories[0] ?? 'البلي'
   );
   const [customCategory, setCustomCategory] = useState('');
   const [unit, setUnit] = useState(initial?.unit ?? 'قطعة');
   const [minStock, setMinStock] = useState(String(initial?.min_stock ?? 0));
+  const [imageUrl, setImageUrl] = useState<string>(initial?.image_url ?? '');
 
   const [hasPrice, setHasPrice] = useState(
     initial?.unit_cost !== undefined && initial?.unit_cost !== null
@@ -52,7 +81,7 @@ export default function ItemFormModal({
   const [requirements, setRequirements] = useState<ItemRequirementField[]>(
     initial?.requirements?.length
       ? initial.requirements
-      : buildDefaultRequirements(categories[0] ?? 'وقود', '')
+      : buildDefaultRequirements(initial?.category ?? categories[0] ?? 'البلي', '')
   );
 
   const [newReqLabel, setNewReqLabel] = useState('');
@@ -62,6 +91,17 @@ export default function ItemFormModal({
     setCategory(nextCat);
     if (!initial) {
       setRequirements(buildDefaultRequirements(nextCat, name));
+    }
+  };
+
+  const handleImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      setImageUrl(compressed);
+    } catch {
+      // تجاهل
     }
   };
 
@@ -102,11 +142,14 @@ export default function ItemFormModal({
 
     onSave({
       id: initial?.id ?? `inv-${Date.now()}`,
+      sku: initial?.sku,
       category: finalCategory,
       name: name.trim(),
       unit: unit.trim() || 'قطعة',
       min_stock: Math.max(0, Number(minStock) || 0),
       unit_cost: parsedCost,
+      image_url: imageUrl.trim() || null,
+      is_pinned: initial?.is_pinned ?? false,
       requirements: requirements.filter((r) => r.label.trim() !== ''),
       balances,
       updated_at: new Date().toISOString(),
@@ -122,7 +165,7 @@ export default function ItemFormModal({
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <h3 className="text-base font-extrabold text-slate-900">
-            {initial ? 'تعديل صنف ومتطلباته' : 'إضافة صنف جديد للمخزون'}
+            {initial ? 'تعديل صنف ومواصفاته' : 'إضافة صنف جديد للمخزون'}
           </h3>
           <button
             type="button"
@@ -134,16 +177,59 @@ export default function ItemFormModal({
           </button>
         </div>
 
+        {/* صورة البلية / الصنف */}
+        <div className="flex items-center gap-3 p-3 rounded-2xl border border-slate-200/80 bg-slate-50/70">
+          {imageUrl ? (
+            <div className="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200 bg-white shrink-0">
+              <img
+                src={imageUrl}
+                alt={name || 'صورة الصنف'}
+                className="w-full h-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => setImageUrl('')}
+                className="absolute top-0.5 left-0.5 p-0.5 rounded-md bg-rose-600 text-white"
+                title="حذف الصورة"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          ) : (
+            <div className="w-16 h-16 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-center text-slate-400 shrink-0">
+              <Camera className="w-6 h-6" />
+            </div>
+          )}
+
+          <div className="flex-1 space-y-1.5">
+            <div className="text-xs font-extrabold text-slate-800">
+              صورة الصنف / البلية (اختياري)
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-400 text-xs font-bold text-slate-700 cursor-pointer">
+                <ImagePlus className="w-3.5 h-3.5 text-emerald-600" />
+                <span>اختر صورة أو صوّر بالكاميرا</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageFile}
+                  className="hidden"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <input
             required
-            placeholder="اسم الصنف"
+            placeholder="اسم الصنف (مثال: بلية رولمان بلي 6308)"
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold"
           />
           <input
-            placeholder="الوحدة (لتر / طن / قطعة / باكو)"
+            placeholder="الوحدة (قطعة / لتر / طن / باكو)"
             value={unit}
             onChange={(e) => setUnit(e.target.value)}
             className="px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm"
@@ -204,10 +290,10 @@ export default function ItemFormModal({
           </div>
         </div>
 
-        {/* المتطلبات الخاصة بالصنف */}
+        {/* المواصفات والمتطلبات الخاصة بالصنف */}
         <div className="space-y-2.5 pt-2 border-t border-slate-100">
           <div className="text-xs font-bold text-slate-800">
-            المتطلبات الخاصة بالصنف
+            رقم ومقاس ومواصفات الصنف
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -239,7 +325,7 @@ export default function ItemFormModal({
 
           <div className="flex flex-col sm:flex-row gap-2">
             <input
-              placeholder="اسم متطلب إضافي (مثال: رقم الشاسيه)"
+              placeholder="اسم متطلب إضافي (مثال: مكان التركيب)"
               value={newReqLabel}
               onChange={(e) => setNewReqLabel(e.target.value)}
               className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs"
