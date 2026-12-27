@@ -7,6 +7,8 @@ export type LocationCode =
 
 export type StockTxType = 'IN' | 'ISSUE' | 'TRANSFER' | 'ADJUST';
 
+export type MegaGroupId = 'all' | 'operations' | 'spare_parts' | 'workshop' | 'camp_admin';
+
 export interface ItemRequirementField {
   key: string;
   label: string;
@@ -15,11 +17,13 @@ export interface ItemRequirementField {
 
 export interface InventoryItemDetailed {
   id: string;
+  sku?: string; // كود مختصر مثل FUEL-01
   category: string;
   name: string;
   unit: string;
   min_stock: number;
-  unit_cost?: number | null; // اختياري: أوقات له سعر وأوقات لأ
+  unit_cost?: number | null;
+  is_pinned?: boolean; // تثبيت في المفضلة
   requirements: ItemRequirementField[];
   balances: Record<LocationCode, number>;
   updated_at: string;
@@ -56,6 +60,81 @@ export const ALL_LOCATIONS: LocationCode[] = [
   'rig104',
   'office',
 ];
+
+export const MEGA_GROUPS: {
+  id: Exclude<MegaGroupId, 'all'>;
+  label: string;
+  categories: string[];
+}[] = [
+  {
+    id: 'operations',
+    label: 'تشغيل ومستهلكات',
+    categories: ['وقود', 'الزيوت', 'طفله', 'زلط الابار', 'مواد البناء'],
+  },
+  {
+    id: 'spare_parts',
+    label: 'قطع غيار وميكانيكا',
+    categories: [
+      'طلمبه الطفله',
+      'سيور',
+      'خراطيم وافزان',
+      'وايرات',
+      'كاوتش لعجل الحفاره',
+    ],
+  },
+  {
+    id: 'workshop',
+    label: 'ورشة وعدة وكهرباء',
+    categories: [
+      'حدايد وبويات',
+      'مكن كهرباء وكبوتا',
+      'اللحام',
+      'كهرباء واناره',
+      'بطاريات',
+      'حديد كريتال',
+    ],
+  },
+  {
+    id: 'camp_admin',
+    label: 'إعاشة وعهد ومهندسين',
+    categories: ['براميل وخزانات', 'خيام ومفروشات', 'انابيب', 'المهندس'],
+  },
+];
+
+const CATEGORY_PREFIXES: Record<string, string> = {
+  وقود: 'FUEL',
+  طفله: 'MUD',
+  الزيوت: 'OIL',
+  'حدايد وبويات': 'HDW',
+  'مكن كهرباء وكبوتا': 'MCH',
+  اللحام: 'WLD',
+  'خراطيم وافزان': 'HOS',
+  'كهرباء واناره': 'ELC',
+  سيور: 'BLT',
+  'طلمبه الطفله': 'PMP',
+  بطاريات: 'BAT',
+  'كاوتش لعجل الحفاره': 'TIR',
+  'خيام ومفروشات': 'CMP',
+  وايرات: 'WIR',
+  'براميل وخزانات': 'TNK',
+  'حديد كريتال': 'STL',
+  المهندس: 'ENG',
+  انابيب: 'CYL',
+  'زلط الابار': 'GRV',
+  'مواد البناء': 'BLD',
+};
+
+export function generateItemSku(category: string, index: number): string {
+  const prefix = CATEGORY_PREFIXES[category.trim()] || 'ITM';
+  return `${prefix}-${String(index + 1).padStart(2, '0')}`;
+}
+
+export function getMegaGroupForCategory(
+  category: string
+): Exclude<MegaGroupId, 'all'> {
+  const found = MEGA_GROUPS.find((g) => g.categories.includes(category.trim()));
+  return found ? found.id : 'workshop';
+}
 
 export const REQUIREMENTS_TREE: { category: string; items: string[] }[] = [
   { category: 'وقود', items: ['الجاز بالتر', 'البنزين بالتر'] },
